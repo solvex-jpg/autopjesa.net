@@ -6,7 +6,7 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'autopjesa-test-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   fs.mkdirSync(path.join(root,'assets'));
-  for(const name of [...fs.readdirSync(__dirname).filter(x=>x.endsWith('-api.js')),'server.js','index.html','assets/seller-import.js','assets/content-policy.js']){
+  for(const name of [...fs.readdirSync(__dirname).filter(x=>x.endsWith('-api.js')),'server.js','index.html','assets/seller-import.js','assets/content-policy.js','assets/listing-search.js']){
     fs.copyFileSync(path.join(__dirname,name),path.join(root,name));
   }
   const original=http.Server.prototype.listen;
@@ -26,12 +26,25 @@ test('Marketplace integration in an isolated data directory',async t=>{
     assert.equal(res.status,status,route+' '+(data.message||data.error||res.status));return data;
   }
   for(const name of ['Shop','Buyer','Other'])await call(name,'auth/register',{name,email:name.toLowerCase()+'@example.test',phone:'044000000',password:'test-test-109'},201);
-  const listing={id:'test-part',email:'shop@example.test',seller:'Shop',title:'Disk frenash',make:'Volkswagen',category:'Frena',model:'Golf 7',oem:'5Q0615301',city:'Prishtinë',quantity:1,price:100,warrantyMonths:6,deliveryMethod:'both',shippingPrice:3};
+  await call('Guest','rewards/visit',{},401);
+  const first=await call('Shop','rewards/visit',{points:999});
+  assert.equal(first.points,10);
+  assert.equal((await call('Shop','rewards/visit',{})).credited,false);
+  assert.equal((await call('Buyer','rewards/visit',{})).points,10);
+  const file=path.join(root,'data','app-state.json');
+  const state=JSON.parse(fs.readFileSync(file));
+  Object.assign(state.rewards[first.accountId],{points:90,lastDay:'2000-01-01'});
+  fs.writeFileSync(file,JSON.stringify(state));
+  const bonus=await call('Shop','rewards/visit',{});
+  assert.equal(bonus.earned,true);
+  const listing={businessPackageId:bonus.weeks[0].id,id:'test-part',email:'shop@example.test',seller:'Shop',title:'Disk frenash',make:'Volkswagen',category:'Frena',model:'Golf 7',oem:'5Q0615301',city:'Prishtinë',quantity:1,price:100,warrantyMonths:6,deliveryMethod:'both',shippingPrice:3};
   const stock=async quantity=>call('Shop','listings',{listings:[{...listing,quantity}]},200,'PATCH');
   const quantity=async user=>(await call(user,'listings')).listings[0].quantity;
   const settings=x=>call('Shop','seller-tools',x,200,'PATCH');
   await settings({action:'profile',slug:'auto-leka',bio:'Pjesë'});
   await stock(1);
+  assert.equal((await call('Buyer','listings')).listings[0].rewardUntil,bonus.weeks[0].expiresAt);
+  assert.equal((await call('Shop','rewards/visit',{})).weeks[0].used,1);
   assert.equal((await fetch(base+'/dyqani/auto-leka')).status,200);
   assert.equal((await call('','seller-tools/shop?slug=auto-leka')).items.length,1);
   const listingId=listing.id;
@@ -101,4 +114,32 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const asset=base+'/api/media-tools/asset?id='+thread.id+'&message='+message.id;
   assert.equal((await fetch(asset,{headers:{cookie:cookies.Other}})).status,404);
   assert.equal((await fetch(asset,{headers:{cookie:cookies.Shop}})).status,200);
+});
+
+test('Search matches Albanian accents, word order, aliases and exact numeric tokens', () => {
+  const search = require('./assets/listing-search');
+  const part = {title:'Pasqyrë e majtë',make:'Volkswagen',model:'Golf 6',city:'Pejë',oem:'AB-123'};
+  for (const query of ['VW pasqyre', 'peje golf 6', 'AB123', 'golf6', 'Pasqyrë për Golf']) {
+    assert.ok(search(query)(part),query);
+  }
+  for (const query of ['Golf 3','Audi','Golf 60']) assert.ok(!search(query)(part),query);
+  assert.ok(search('205/55 r16')({title:'Katër goma Michelin 205/55 R16'}));
+});
+
+test('Visit points follow Kosovo midnight, repeat and respect paid plans',()=>{
+  const {visit}=require('./rewards-api');
+  const start=Date.parse('2026-01-01T22:59Z'), day=86400000;
+  let {state}=visit(null,start);
+  assert.equal(visit(state,start+30000).result.credited,false);
+  state=visit(state,start+60000).state;
+  assert.equal(state.points,20);
+  for(let i=2;i<9;i++) state=visit(state,start+day*i*2).state;
+  const now=start+day*20, paidUntil=now+day;
+  const bonus=visit(state,now,paidUntil);
+  assert.equal(bonus.result.points,0);
+  assert.equal(bonus.result.weeks[0].activatedAt,paidUntil);
+  assert.equal(bonus.result.weeks[0].expiresAt,paidUntil+day*7);
+  assert.equal(visit(bonus.state,now).result.earned,false);
+  assert.equal(visit(bonus.state,now+day).result.points,10);
+  assert.equal(visit(bonus.state,paidUntil+day*7).result.weeks.length,0);
 });

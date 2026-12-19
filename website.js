@@ -158,6 +158,7 @@ openDetail = function (id) {
   toolbar.className = 'site-garage';
   toolbar.innerHTML = '<div><strong>Makina ime</strong><p class="site-garage-summary"></p></div><div class="site-garage-actions"><button type="button" data-action="save">Ruaj makinën</button><button type="button" data-action="apply">Shfaq pjesët</button><button type="button" data-action="saved"></button><button type="button" data-action="compare"></button></div>';
   finder.before(toolbar);
+  document.querySelector('.hero').after(finder);
   const summary = toolbar.querySelector('.site-garage-summary');
   const action = key => toolbar.querySelector('[data-action="' + key + '"]');
   const dialog = document.createElement('dialog');
@@ -172,7 +173,7 @@ openDetail = function (id) {
   function refresh() {
     summary.textContent = garage?.make && garage?.model
       ? [garage.make, garage.model, garage.year].filter(Boolean).join(' · ')
-      : 'Zgjidh makinën më poshtë dhe ruaje për herën tjetër.';
+      : 'Ruaje makinën për kërkimin e radhës.';
     action('apply').disabled = !garage?.make || !garage?.model;
     action('saved').textContent = '♡ Të ruajturat (' + Array.from(favorites).filter(available).length + ')';
     action('compare').textContent = 'Krahaso (' + comparison.size + '/2)';

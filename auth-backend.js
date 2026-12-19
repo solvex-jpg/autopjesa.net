@@ -64,6 +64,13 @@
   if (location.protocol !== 'file:') window.saveMarketPart = async item => {
     await saveListings([item]);
     listingRevision++;
+    if (String(item.businessPackageId).startsWith('reward-')) {
+      const saved = await request('/api/listings?id='+encodeURIComponent(item.id)).catch(()=>null);
+      if (saved?.listings?.length) {
+        item.rewardUntil = saved.listings[0].rewardUntil;
+        item.businessPackageId = saved.listings[0].businessPackageId;
+      }
+    }
   };
   const setSignedInUser = user => {
     users = users.filter(item => item.email !== user.email).concat(user);
@@ -71,6 +78,7 @@
     sessionStorage.setItem('autopjese-session', user.email);
     try { localStorage.setItem(STORAGE.users, JSON.stringify(users)); } catch {}
     renderAccount();
+    window.visitRewards?.(user);
   };
   const finishLogin = user => {
     setSignedInUser(user);

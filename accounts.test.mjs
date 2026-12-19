@@ -5,6 +5,7 @@ import {accounts} from './netlify/functions/accounts.mjs';
 test('Registration, duplicate emails, login on another device and session isolation', async () => {
   const entries = new Map();
   const store = {
+    getWithMetadata:key => entries.has(key)?{data:structuredClone(entries.get(key)),etag:'test'}:null,
     get:key => structuredClone(entries.get(key)),
     delete:key => entries.delete(key),
     setJSON(key,data,options) {
@@ -30,6 +31,9 @@ test('Registration, duplicate emails, login on another device and session isolat
   const cookie = second.headers.get('set-cookie').split(';')[0];
   assert.equal((await (await send('auth/me',undefined,cookie)).json()).user.id,user.id);
   assert.equal((await send('account-data',undefined)).status,401);
+  assert.equal((await send('rewards/visit',{})).status,401);
+  assert.equal((await (await send('rewards/visit',{},cookie)).json()).points,10);
+  assert.equal((await (await send('rewards/visit',{},first.headers.get('set-cookie').split(';')[0])).json()).credited,false);
   assert.equal((await send('auth/logout',{},cookie)).status,200);
   assert.equal((await (await send('auth/me',undefined,cookie)).json()).user,null);
   assert.equal((await (await send('auth/me',undefined,first.headers.get('set-cookie').split(';')[0])).json()).user.id,user.id);

@@ -1,5 +1,6 @@
 'use strict';
 
+const listingSearch = require('./assets/listing-search');
 const { randomUUID } = require('node:crypto');
 
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -46,11 +47,7 @@ function matches(item, filter) {
     const years = (String(item.model || '').match(/(?:19|20)\d{2}/g) || []).map(Number);
     if (years.length && (Number(filter.year) < Math.min(...years) || Number(filter.year) > Math.max(...years))) return false;
   }
-  if (!filter.query) return true;
-  const text = normalize([item.title, item.category, item.make, item.model, item.oem, item.city, item.description].join(' '));
-  const terms = normalize(filter.query).split(' ').filter(term => term && term !== 'per');
-  return terms.length > 0 && terms.every(term => /^\d+$/.test(term) ? text.split(' ').includes(term)
-    : text.includes(term) || compact(item.oem).includes(term));
+  return listingSearch(filter.query)(item);
 }
 
 function notifySearchMatches(state, listing, previous, firstNotice) {

@@ -1,3 +1,4 @@
+import rewards from '../../rewards-api.js';
 import { getStore } from '@netlify/blobs';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -15,7 +16,7 @@ const profileFields = ['location','profilePhoto','businessLogo','socials','workH
 const safe = ({passwordHash,passwordSalt,...user}) => user;
 
 export const config = {
-  path: ['/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
+  path: ['/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
   rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip'] }
 };
 
@@ -80,6 +81,16 @@ export async function accounts(req, store) {
   const user = session && session.expires > Date.now() && await read(session.key);
   if (route === 'GET /api/auth/me') return reply(200,{user:user ? safe(user) : null});
   if (!user) return fail(401,'not_signed_in');
+  if (route === 'POST /api/rewards/visit') {
+    const key = 'rewards/' + user.id;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const old = await store.getWithMetadata(key,{type:'json'});
+      const award = rewards.visit(old?.data);
+      if (!award.result.credited || (await store.setJSON(key,award.state,old ? {onlyIfMatch:old.etag} : {onlyIfNew:true})).modified)
+        return reply(200,{...award.result,accountId:user.id});
+    }
+    return fail(503,'retry');
+  }
   if (route === 'PATCH /api/auth/profile') {
     if (email !== user.email || name.length < 2 || phone.length < 5 || (user.accountType === 'business' && !businessName)) return fail(400,'invalid_profile');
     Object.assign(user,{name,phone,businessName});

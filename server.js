@@ -438,6 +438,7 @@ const sellerTools = require('./seller-tools-api');
 const { handleMedia, migrateMedia, addOrderChats } = require('./media-tools-api');
 const { containsProfanity } = require('./assets/content-policy');
 const push = require('./push-api');
+const {visit} = require('./rewards-api');
 const marketplaceRoutes = new Map([
   ['seller-tools', sellerTools.handle], ['wanted', handleBuyerTools], ['media-tools', handleMedia], ['push', push.handle],
   ['buyer-tools', handleBuyerTools],
@@ -446,6 +447,21 @@ const marketplaceRoutes = new Map([
 ]);
 
 async function handleApi(request, response, url) {
+  if (url.pathname === '/api/rewards/visit' && request.method === 'POST') {
+    const email = sessionCookie(request);
+    const account = email && readAccounts().find(a => a.email === email);
+    if (!account) return json(response,401,{error:'not_signed_in'});
+    const state = readAppState();
+    state.rewards ||= {};
+    const paidUntil = readOrders().filter(o => o.sellerEmail === email && o.status === 'paid')
+      .reduce((end,o) => Math.max(end,Number(o.paidAt || o.createdAt) + Number(o.durationDays)*86400000 || 0),0);
+    const award = visit(state.rewards[account.id],Date.now(),paidUntil);
+    if (award.result.credited) {
+      state.rewards[account.id] = award.state;
+      writeAppState(state);
+    }
+    return json(response,200,{...award.result,accountId:account.id});
+  }
   const section = url.pathname.split('/')[2];
   const handleSection = marketplaceRoutes.get(section);
   if (handleSection) {
@@ -786,8 +802,18 @@ async function handleApi(request, response, url) {
     const state = readAppState(), email = sessionCookie(request);
     const id = url.searchParams.get('id');
     const listings = state.listings.filter(item => (!id || item.id === id) && (item.email === email || item.status !== 'sold'));
+    const rewardWeeks = new Map();
+    for (const account of readAccounts()) {
+      for (const week of state.rewards?.[account.id]?.weeks || []) {
+        if (week.activatedAt <= Date.now() && week.expiresAt > Date.now())
+          rewardWeeks.set(week.id,{week,email:account.email});
+      }
+    }
     return json(response, 200, { listings: listings.map(item => {
       const result = { ...item, promotion: activeListingPromotion(state,item.id) };
+      delete result.rewardUntil;
+      const award = rewardWeeks.get(item.businessPackageId);
+      if (award?.email === item.email && award && award.week.posts.includes(item.id)) result.rewardUntil = award.week.expiresAt;
       sellerTools.decorate(state, item, result);
       if (item.email !== email) {
         delete result.invoiceBuyerEmail;
@@ -834,6 +860,18 @@ async function handleApi(request, response, url) {
     if (own.some(item => item.spin && !state.mediaSpins?.some(spin => spin.id === item.spin && spin.listingId === item.id && spin.owner === email))) return json(response, 400, {error:'invalid_spin'});
     if (!allowsInventoryChange(state, email, own, request.method)) {
       return json(response, 409, { error: 'reserved_stock', message: 'Ruaj sasinë e rezervuar deri në skadimin e rezervimit.' });
+    }
+    const account = readAccounts().find(a => a.email === email);
+    const weeks = state.rewards?.[account?.id]?.weeks || [];
+    for (const item of own) {
+      delete item.rewardUntil;
+      const old = previousById.get(item.id);
+      if (String(old?.businessPackageId).startsWith('reward-')) item.businessPackageId = old.businessPackageId;
+      if (!String(item.businessPackageId).startsWith('reward-') || old?.businessPackageId === item.businessPackageId) continue;
+      const week = weeks.find(w => w.id === item.businessPackageId && w.activatedAt <= Date.now() && Date.now() < w.expiresAt);
+      if (!week || old || (!week.posts.includes(item.id) && week.posts.length >= week.postLimit)) {
+        item.businessPackageId = old?.businessPackageId || '';
+      } else if (!week.posts.includes(item.id)) week.posts.push(item.id);
     }
     const ownIds = new Set(own.map(item => item.id));
     if (ownIds.has('') || ownIds.size !== own.length || state.listings.some(item => item.email !== email && ownIds.has(item.id))) {

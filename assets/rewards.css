@@ -1,0 +1,24 @@
+#account-menu #ap-rewards {
+  margin: 6px 4px 10px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #20212c;
+  color: white;
+  text-align: left;
+}
+#account-menu #ap-rewards strong {
+  display:flex; align-items:center; gap:8px; color:white; font-size:14px;
+}
+#account-menu #ap-rewards :is(output,svg) { color:#ffba75; margin:0; }
+#account-menu #ap-rewards output { margin-left:auto; font-variant-numeric:tabular-nums; }
+#account-menu #ap-rewards progress {
+  display:block; appearance:none; width:100%; height:6px; margin:10px 0 8px;
+  border:none; border-radius:4px; overflow:hidden; background:#454653;
+}
+#ap-rewards progress::-webkit-progress-bar { background:#454653; }
+#ap-rewards progress::-webkit-progress-value { background:#ffac62; }
+#ap-rewards progress::-moz-progress-bar { background:#ffac62; }
+#account-menu #ap-rewards small {
+  display:block; margin-top:6px; color:#eeeef4; font-size:12px; line-height:1.45; white-space:normal;
+}
+#account-menu #ap-rewards small + small { color:#ffba75; font-weight:700; }

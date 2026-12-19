@@ -124,6 +124,9 @@
     byId('assistant-launcher').classList.toggle('ap-quiet',visible);
     schedule();
   }).observe(gallery);
+  new IntersectionObserver(([entry]) => {
+    byId('assistant-launcher').classList.toggle('ap-over-diagram', entry.isIntersecting);
+  }).observe(byId('car-parts-panel'));
   show(0);
   togglePause(paused);
 })();

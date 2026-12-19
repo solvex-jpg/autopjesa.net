@@ -7,7 +7,7 @@ self.addEventListener('push', event=>event.waitUntil((async()=>{
       if(r.ok) body=(await r.json()).message||body;
     }
   }catch{}
-  await self.registration.showNotification('AUTOPJESA.NET',{body,tag:'autopjesa-updates',icon:'/assets/logo-autopjese.png'});
+  await self.registration.showNotification('AUTOPJESA.NET',{body,tag:'autopjesa-updates',icon:'/assets/autopjesa-192.png'});
 })()));
 self.addEventListener('notificationclick',event=>{
   event.notification.close();

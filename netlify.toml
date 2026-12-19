@@ -1,0 +1,5 @@
+[build]
+  command = "node build-public.cjs"
+  publish = "dist"
+[functions]
+  node_bundler = "esbuild"

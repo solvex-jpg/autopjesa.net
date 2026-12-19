@@ -1,0 +1,190 @@
+/* AUTOPJESA — shared visual system for web and native shells. */
+:root {
+  --orange: #f37445;
+  --ink: #182334;
+  --muted: #748094;
+  --cream: #f5f6f8;
+  --line: #e5e9ef;
+  --surface: #fff;
+  --surface-soft: #f0f3f7;
+  --page: #f7f8fa;
+  --text: #182334;
+  --secondary: #748094;
+  --stroke: #e5e9ef;
+  --lift: 0 12px 36px #17243708;
+}
+html[data-theme="dark"] {
+  --surface: #171e2a;
+  --surface-soft: #1e2735;
+  --page: #101620;
+  --text: #edf1f7;
+  --secondary: #9aa8bd;
+  --stroke: #2b3545;
+  --lift: 0 12px 36px #00000018;
+}
+html[data-theme] body { background: var(--page); color: var(--text); }
+html[data-theme] body .shell { width: min(1240px, calc(100% - 64px)); }
+html[data-theme] body button, html[data-theme] body a { -webkit-tap-highlight-color: transparent; }
+html[data-theme] body :is(button,a,input,select,textarea):focus-visible { outline: 3px solid #f3744580; outline-offset: 4px; }
+html[data-theme] body .topline { background: #111823; color: #a9b4c4; letter-spacing: .2px; }
+html[data-theme] body .top-inner { height: 30px; }
+html[data-theme] body .header { background: var(--surface); border-bottom: 1px solid var(--stroke); }
+html[data-theme] body .nav-row { height: 90px; gap: 30px; }
+html[data-theme] body .brand-logo { border-radius: 13px; box-shadow: 0 3px 12px #00000010; }
+html[data-theme] body .brand-name { color: var(--text); letter-spacing: -.7px; }
+html[data-theme] body .brand-name small { color: var(--secondary); letter-spacing: 1.3px; }
+html[data-theme] body .search { border: 1px solid var(--stroke); border-radius: 14px; background: var(--surface-soft); height: 48px; box-shadow: none; overflow: hidden; }
+html[data-theme] body .search input { color: var(--text); background: transparent; }
+html[data-theme] body .search button { border-radius: 10px; margin: 4px; padding-inline: 22px; background: var(--orange); color: #171e2a; font-weight: 800; }
+html[data-theme] body .search:focus-within { border-color: var(--orange); box-shadow: 0 0 0 3px #f3744514; }
+html[data-theme] body .main-nav { background: var(--surface); border-color: var(--stroke); }
+html[data-theme] body .nav-links { color: var(--secondary); }
+html[data-theme] body .nav-links a { padding-block: 17px; }
+html[data-theme] body .nav-links a:hover { color: var(--orange); }
+html[data-theme] body :is(.theme-control,.cart-button,.language-switch) { background: var(--surface-soft); border: 1px solid var(--stroke); border-radius: 12px; color: var(--text); }
+html[data-theme] body .hero { margin: 24px auto 0; width: min(1340px,calc(100% - 40px)); border-radius: 28px; overflow: hidden; background: #151e2b; min-height: 470px; height: auto; }
+html[data-theme] body .hero-content { min-height: 470px; height: auto; padding-block: 64px; }
+html[data-theme] body .hero-copy { max-width: 650px; }
+html[data-theme] body .hero-bg-shade { background: linear-gradient(90deg,#111925f5 0%,#111925c9 46%,#11192538 100%); }
+html[data-theme] body .hero .eyebrow { font-size: 10px; letter-spacing: 2.4px; color: #ffc0a2; }
+html[data-theme] body .hero h1 { font-size: clamp(46px,5vw,72px); line-height: 1.04; letter-spacing: -3.5px; font-weight: 800; margin-block: 22px; color: #fff; }
+html[data-theme] body .hero-copy > p { color: #bdc8d7; font-size: 15px; line-height: 1.85; max-width: 450px; }
+html[data-theme] body .hero-buttons { gap: 12px; margin-top: 28px; }
+html[data-theme] body :is(.primary-btn,.outline-btn) { min-height: 48px; padding: 15px 24px; border-radius: 12px; font-size: 12px; font-weight: 800; }
+html[data-theme] body .primary-btn { background: var(--orange); color: #161e2a; box-shadow: 0 6px 20px #f3744520; }
+html[data-theme] body .outline-btn { color: #f1f5fa; border: 1px solid #ffffff35; background: #ffffff08; backdrop-filter: blur(12px); }
+html[data-theme] body .hero-proof { margin-top: 30px; color: #b0bdcd; gap: 22px; font-size: 10px; }
+html[data-theme] body .hero-tag { border-radius: 18px; background: #ffffffeb; border: 1px solid #ffffff55; box-shadow: 0 14px 50px #00000020; }
+html[data-theme] body .stats-wrap { background: transparent; border: 0; }
+html[data-theme] body .stats { min-height: 100px; margin-top: 18px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; box-shadow: var(--lift); }
+html[data-theme] body .stats > div { border-color: var(--stroke); }
+html[data-theme] body .stats b, html[data-theme] body .stats strong { color: var(--text); font-size: 24px; letter-spacing: -.8px; }
+html[data-theme] body .stats span { color: var(--secondary); font-size: 11px; }
+html[data-theme] body .section { padding-block: 64px; }
+html[data-theme] body .section-head { margin-bottom: 28px; }
+html[data-theme] body .section-head h2 { color: var(--text); font-size: 34px; letter-spacing: -1.3px; line-height: 1.18; }
+html[data-theme] body .eyebrow.muted { color: var(--secondary); letter-spacing: 1.7px; font-size: 9px; }
+html[data-theme] body .sort-button { border: 1px solid var(--stroke); background: var(--surface); color: var(--text); padding: 12px 16px; border-radius: 12px; }
+html[data-theme] body .vehicle-finder { background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; padding: 24px; gap: 16px; box-shadow: var(--lift); }
+html[data-theme] body .vehicle-step b { color: var(--text); font-size: 15px; }
+html[data-theme] body .vehicle-step small { color: var(--secondary); line-height: 1.6; }
+html[data-theme] body .vehicle-step > span, html[data-theme] body .parts-step-title > span { background: #f3744518; color: var(--orange); border: 1px solid #f3744528; border-radius: 12px; }
+html[data-theme] body .vehicle-finder label > span { color: var(--secondary); font-size: 9px; letter-spacing: 1px; }
+html[data-theme] body .vehicle-finder select { min-height: 46px; border: 1px solid var(--stroke); background: var(--surface-soft); color: var(--text); border-radius: 11px; padding-inline: 12px; }
+html[data-theme] body #vehicle-search { min-height: 46px; border-radius: 11px; background: var(--orange); color: #192231; font-weight: 800; }
+html[data-theme] body .car-parts-panel { background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; padding: 24px; }
+html[data-theme] body .diagram-heading h3, html[data-theme] body .parts-step-title b { color: var(--text); }
+html[data-theme] body .diagram-heading p, html[data-theme] body .parts-step-title small { color: var(--secondary); }
+html[data-theme] body .part-legend button { border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--stroke); color: var(--text); }
+html[data-theme] body .part-legend button small { color: var(--secondary); }
+html[data-theme] body .filters { gap: 8px; margin-block: 22px; }
+html[data-theme] body .filter-chip { background: var(--surface); border: 1px solid var(--stroke); border-radius: 100px; color: var(--secondary); padding: 10px 17px; font-size: 11px; }
+html[data-theme] body .filter-chip.active { background: var(--text); border-color: var(--text); color: var(--page); box-shadow: 0 4px 12px #00000010; }
+html[data-theme] body #condition-filter { border: 1px solid var(--stroke); border-radius: 12px; background: var(--surface); color: var(--text); }
+html[data-theme] body .promoted-business { border-radius: 20px; overflow: hidden; box-shadow: none; }
+html[data-theme] body .listing-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
+html[data-theme] body .listing-card { background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; box-shadow: var(--lift); overflow: hidden; transition: transform .2s ease,box-shadow .2s ease,border-color .2s ease; }
+html[data-theme] body .listing-card:hover { transform: translateY(-5px); box-shadow: 0 20px 45px #00000012; border-color: #f3744555; }
+html[data-theme] body .listing-image { height: 218px; background: var(--surface-soft); overflow: hidden; }
+html[data-theme] body .listing-image img { transition: transform .4s ease; }
+html[data-theme] body .listing-card:hover .listing-image img { transform: scale(1.04); }
+html[data-theme] body .condition { border-radius: 7px; padding: 6px 9px; backdrop-filter: blur(12px); font-size: 9px; }
+html[data-theme] body .listing-fav { width: 34px; height: 34px; min-height: 34px; border-radius: 50%; background: #ffffffed; border: 1px solid #ffffff80; color: #253348; box-shadow: 0 3px 10px #00000010; }
+html[data-theme] body .listing-content { padding: 20px; }
+html[data-theme] body .listing-meta { color: var(--secondary); font-size: 10px; }
+html[data-theme] body .listing-category { color: var(--orange); font-weight: 800; }
+html[data-theme] body .listing-content h3 { font-size: 16px; line-height: 1.5; letter-spacing: -.35px; color: var(--text); margin-top: 12px; }
+html[data-theme] body .fitment { color: var(--secondary); font-size: 11px; }
+html[data-theme] body .listing-price-row { margin-top: 20px; padding-bottom: 16px; }
+html[data-theme] body .listing-price-row strong { color: var(--text); font-size: 24px; letter-spacing: -.8px; }
+html[data-theme] body .listing-city { color: var(--secondary); font-size: 10px; }
+html[data-theme] body .seller-row { border-color: var(--stroke); padding-top: 14px; }
+html[data-theme] body .seller-avatar { border-radius: 10px; background: var(--surface-soft); color: var(--secondary); }
+html[data-theme] body .seller-profile-link { color: var(--text); }
+html[data-theme] body .seller-profile-link span { color: var(--secondary); }
+html[data-theme] body .business-promo { background: var(--surface-soft); border-block: 1px solid var(--stroke); padding-block: 64px; }
+html[data-theme] body .business-promo h2 { color: var(--text); font-size: 36px; letter-spacing: -1.4px; }
+html[data-theme] body .promo-intro p { color: var(--secondary); line-height: 1.8; }
+html[data-theme] body .promo-option { background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; padding: 28px; box-shadow: var(--lift); }
+html[data-theme] body .promo-option.recommended { border-color: #f3744555; }
+html[data-theme] body .promo-option h3 { color: var(--text); }
+html[data-theme] body .promo-option p { color: var(--secondary); }
+html[data-theme] body .how { background: var(--page); padding-block: 64px; }
+html[data-theme] body .how-grid { gap: 20px; }
+html[data-theme] body .how-grid article { background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; padding: 30px; box-shadow: none; }
+html[data-theme] body .how-grid h3 { color: var(--text); }
+html[data-theme] body .how-grid p { color: var(--secondary); line-height: 1.8; }
+html[data-theme] body .modal:not(.invoice-modal) { border-radius: 24px; border-color: var(--stroke); }
+html[data-theme] body .modal :is(input,select,textarea) { border-radius: 11px; }
+html[data-theme] body .app-tabs { background: var(--surface); border-color: var(--stroke); }
+@media (min-width:768px) and (max-width:1000px) {
+  html[data-theme] body .listing-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  html[data-theme] body .hero h1 { font-size: 55px; }
+  html[data-theme] body .vehicle-finder { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  html[data-theme] body .vehicle-step { grid-column: 1/-1; }
+}
+@media (max-width:767px) {
+  html[data-theme] body .shell { width: calc(100% - 32px); }
+  html[data-theme] body .nav-row { height: auto; min-height: 72px; gap: 12px; padding-block: 14px; }
+  html[data-theme] body .brand-name { font-size: 15px; }
+  html[data-theme] body .brand-name small { font-size: 6px; letter-spacing: .8px; }
+  html[data-theme] body .brand-logo { width: 38px; height: 38px; border-radius: 10px; }
+  html[data-theme] body .search { height: 46px; border-radius: 12px; }
+  html[data-theme] body .hero { width: calc(100% - 24px); margin-top: 12px; min-height: 0; border-radius: 22px; }
+  html[data-theme] body .hero-content { min-height: 0; padding: 32px 8px; }
+  html[data-theme] body .hero h1 { font-size: clamp(35px,9.7vw,52px); letter-spacing: -1.9px; margin-block: 17px; }
+  html[data-theme] body .hero .eyebrow { font-size: 8px; letter-spacing: 1.6px; }
+  html[data-theme] body .hero-copy > p { font-size: 12px; line-height: 1.8; }
+  html[data-theme] body .hero-buttons { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  html[data-theme] body .hero-buttons :is(a,button) { font-size: 10px; min-height: 44px; padding: 13px 16px; border-radius: 11px; }
+  html[data-theme] body .hero-proof { gap: 8px 12px; margin-top: 22px; font-size: 8px; flex-wrap: wrap; }
+  html[data-theme] body .hero-tag { position: relative; inset: auto; margin-top: 22px; width: 100%; }
+  html[data-theme] body .stats { margin-top: 12px; min-height: 80px; border-radius: 16px; }
+  html[data-theme] body .stats b, html[data-theme] body .stats strong { font-size: 17px; }
+  html[data-theme] body .stats span { font-size: 8px; }
+  html[data-theme] body .section { padding-block: 34px; }
+  html[data-theme] body .section-head { margin-bottom: 20px; gap: 10px; }
+  html[data-theme] body .section-head h2 { font-size: 26px; letter-spacing: -1px; }
+  html[data-theme] body .sort-button { font-size: 10px; padding: 9px 11px; }
+  html[data-theme] body .vehicle-finder { grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px; border-radius: 18px; }
+  html[data-theme] body .vehicle-step { grid-column: 1/-1; margin-bottom: 6px; }
+  html[data-theme] body .vehicle-finder select { min-width: 0; width: 100%; font-size: 14px; }
+  html[data-theme] body .vehicle-finder label { min-width: 0; }
+  html[data-theme] body #vehicle-search { align-self: end; }
+  html[data-theme] body .car-parts-panel { padding: 16px; border-radius: 18px; }
+  html[data-theme] body .filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  html[data-theme] body .filters::-webkit-scrollbar { display: none; }
+  html[data-theme] body .filter-chip { flex: 0 0 auto; min-height: 38px; font-size: 10px; padding: 9px 14px; }
+  html[data-theme] body .listing-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  html[data-theme] body .listing-card { border-radius: 16px; }
+  html[data-theme] body .listing-image { height: 150px; }
+  html[data-theme] body .listing-content { padding: 13px; }
+  html[data-theme] body .listing-meta { font-size: 8px; gap: 4px; }
+  html[data-theme] body .listing-content h3 { font-size: 12px; letter-spacing: -.2px; margin-top: 9px; }
+  html[data-theme] body .fitment { font-size: 9px; line-height: 1.5; }
+  html[data-theme] body .listing-price-row { margin-top: 13px; padding-bottom: 12px; flex-wrap: wrap; gap: 6px; }
+  html[data-theme] body .listing-price-row strong { font-size: 19px; }
+  html[data-theme] body .listing-city { font-size: 8px; }
+  html[data-theme] body .seller-row { padding-top: 10px; gap: 7px; }
+  html[data-theme] body .seller-avatar { width: 26px; height: 26px; flex-shrink: 0; }
+  html[data-theme] body .seller-profile-link { min-width: 0; }
+  html[data-theme] body .seller-profile-link b { font-size: 9px; }
+  html[data-theme] body .seller-profile-link span { font-size: 8px; }
+  html[data-theme] body .business-promo, html[data-theme] body .how { padding-block: 36px; }
+  html[data-theme] body .business-promo h2 { font-size: 28px; }
+  html[data-theme] body .promo-option, html[data-theme] body .how-grid article { border-radius: 18px; padding: 22px; }
+  html[data-theme] body .app-tabs { padding-top: 10px; box-shadow: 0 -8px 32px #0000000c; }
+  html[data-theme] body .app-tabs button { font-size: 10px; gap: 6px; }
+  html[data-theme] body .app-tabs button[aria-current] { position: relative; }
+  html[data-theme] body .app-tabs button[aria-current]::before { content: ''; position: absolute; top: -10px; width: 22px; height: 3px; border-radius: 0 0 4px 4px; background: var(--orange); }
+  html[data-theme] body .app-tabs button[data-app-tab="publish"] svg { border-radius: 13px; box-shadow: 0 4px 12px #f3744533; }
+  html[data-theme] body .modal.open:not(.invoice-modal) { border-radius: 0; }
+}
+@media (max-width:360px) {
+  html[data-theme] body .listing-grid { grid-template-columns: minmax(0,1fr); }
+  html[data-theme] body .listing-image { height: 200px; }
+  html[data-theme] body .listing-content h3 { font-size: 15px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme] body .listing-card:hover, html[data-theme] body .listing-card:hover .listing-image img { transform: none; }
+}

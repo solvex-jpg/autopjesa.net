@@ -1,0 +1,85 @@
+.insights-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.site-garage-actions .insights-rank-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.insights-dialog .insights-body {
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.insights-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 15px;
+}
+
+.insights-totals > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.insights-totals strong { font: 800 26px/1.2 var(--display); }
+.insights-parts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.insights-parts :is(th, td) { padding: 11px 6px; text-align: end; border-bottom: 1px solid var(--stroke); }
+.insights-parts th:first-child { text-align: start; overflow-wrap: anywhere; }
+.insights-parts thead th { color: var(--secondary); font-size: 12px; }
+.insights-parts tbody td { font-weight: 700; }
+.insights-dialog small { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+.insights-dialog .insights-note { margin: 15px 0 4px; line-height: 1.65; color: var(--secondary); font-size: 12px; }
+.insights-month { margin: 0 0 12px; font-size: 13px; color: var(--secondary); text-transform: capitalize; }
+.insights-leaders { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+
+.insights-leaders .insights-leader {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  background: var(--surface-soft);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+}
+
+.insights-leaders li:first-child .insights-leader {
+  color: var(--logo-button-text);
+  background: var(--logo-button);
+}
+
+.insights-leaders button.insights-leader:hover { border-color: var(--orange); text-decoration: underline; }
+.insights-leader strong { overflow-wrap: anywhere; font-size: 15px; }
+.insights-leader > span:last-child { text-align: end; }
+.insights-place { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid currentColor; border-radius: 50%; font-weight: 750; }
+
+@media (max-width: 480px) {
+  .insights-dialog { padding: 15px; }
+  .insights-totals { gap: 5px; }
+  .insights-totals > div { padding: 10px 7px; font-size: 11px; }
+  .insights-parts :is(th, td) { padding-inline: 4px; }
+}

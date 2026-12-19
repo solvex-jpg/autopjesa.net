@@ -1,0 +1,96 @@
+(() => {
+  const form=document.getElementById('listing-form');
+  const {make,model,category}=form.elements;
+  const english=()=>document.documentElement.lang==='en';
+  const generations={
+    volkswagen:{golf:[2004,2009,2013,2020,2026,0,['V','VI','VII','VIII']]},
+    audi:{a4:[2005,2008,2016,2020,2025,1,['B7','B8','B9','B9 facelift']]},
+    bmw:{seria3:[2005,2012,2019,2023,2026,2,['E90','F30','G20','G20 facelift']]},
+    mercedesbenz:{cclass:[2007,2011,2014,2021,2026,3,['W204','W204 facelift','W205','W206']]}
+  };
+  const catalogue=Object.entries(vehicleModels);
+  function findMake(name){
+    const key=normalize(name);
+    return catalogue.find(([brand])=>normalize(brand)===({vw:'volkswagen',mercedes:'mercedesbenz'}[key]||key));
+  }
+  function options(field,id,values){
+    const list=document.createElement('datalist');
+    list.id=id;
+    field.setAttribute('list',id);
+    field.after(list);
+    const update=items=>list.replaceChildren(...items.map(value=>new Option(value,value)));
+    update(values);
+    return update;
+  }
+  options(make,'seller-brands',catalogue.map(([name])=>name));
+  const models=options(model,'seller-models',[]);
+  const yearField=document.createElement('label');
+  yearField.className='full-field seller-year';
+  yearField.innerHTML='Viti i veturës<select name="vehicleYear"><option value="">Pa vit të caktuar</option></select>';
+  const year=yearField.querySelector('select');
+  for(let y=new Date().getFullYear();y>=1886;y--)year.add(new Option(String(y),String(y)));
+  model.closest('label').after(yearField);
+  function mount(after){
+    const box=document.createElement('div');
+    box.className='vehicle-preview full-field';
+    box.hidden=true;
+    box.setAttribute('aria-live','polite');
+    after.after(box);
+    return box;
+  }
+  const seller=mount(yearField);
+  const years=/\b(?:18|19|20)\d{2}\b/g;
+  function render(box,brand='',name='',y=''){
+    box.replaceChildren();
+    box.hidden=!brand||!name;
+    if(box.hidden)return;
+    const entry=findMake(brand);
+    const make=entry?.[0]||brand;
+    const model=entry?.[1].find(m=>normalize(m)===normalize(name))||name;
+    const visual=document.createElement('div'),copy=document.createElement('div');
+    const title=document.createElement('strong'),note=document.createElement('small');
+    title.textContent=make+' '+model+(y?' · '+y:'');
+    visual.className='vehicle-render';
+    copy.append(title,note);box.append(visual,copy);
+    const spec=generations[normalize(make)]?.[normalize(model)];
+    const generation=spec&&y&&+y>=spec[0]&&+y<=spec[4]
+      ?spec[6][spec.slice(0,4).filter(start=>+y>=start).length-1]+' · ':'';
+    note.textContent=generation+(english()?'Animated illustration':'Ilustrim i animuar');
+    window.drawVehicle(visual,make,model,y);
+  }
+  let oldMake='',delay;
+  function update(){
+    clearTimeout(delay);
+    const brand=make.value.trim(),name=model.value.trim();
+    oldMake=brand;
+    models(findMake(brand)?.[1]||[]);
+    const service=category.value==='Pajisje servisi';
+    yearField.hidden=service;
+    // Numbers such as Peugeot 2008 are model names, not fitment years.
+    const exactModel=findMake(brand)?.[1].find(m=>normalize(name)===normalize(m));
+    const dates=exactModel?[]:name.match(years)||[];
+    year.disabled=service||dates.length>0;
+    if(dates.length)year.value=dates.length===1?dates[0]:'';
+    if(!name)year.value='';
+    if(service||!name||!brand)return render(seller);
+    render(seller,brand,exactModel||name.replace(years,'').replace(/[,·– -]+$/,'').trim(),year.value);
+  }
+  make.addEventListener('input',()=>{
+    if(normalize(oldMake)!==normalize(make.value)){model.value='';year.value=''}
+    update();
+  });
+  model.addEventListener('input',()=>{clearTimeout(delay);render(seller);delay=setTimeout(update,250)});
+  for(const field of [make,model,year,category])field.addEventListener('change',update);
+  form.addEventListener('reset',()=>queueMicrotask(update));
+  window.restoreSellerVehicle=item=>{
+    year.value=item.vehicleYear||'';
+    if(year.value&&model.value.endsWith(' · '+year.value))model.value=model.value.slice(0,-7);
+    update();
+  };
+  window.sellerFitment=()=>{
+    const name=model.value.trim();
+    return !year.disabled&&year.value&&name?name+' · '+year.value:name;
+  };
+
+  update();
+})();

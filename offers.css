@@ -1,0 +1,43 @@
+.deal-start {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:44px;
+  margin:8px 0;
+  border:1px solid var(--secondary);
+  border-radius:11px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:14px;
+  font-weight:750;
+}
+.deal-start::before { content:'⇄'; font-size:20px; line-height:1; }
+.site-parts-dialog.deal-dialog { width:min(540px,calc(100% - 24px)); overflow-wrap:anywhere; }
+.deal-dialog .deal-message { margin:0 0 16px; color:var(--secondary); font-size:13px; line-height:1.55; }
+.deal-dialog .deal-list { display:grid; gap:12px; }
+.deal-card { min-width:0; padding:16px; background:var(--surface-soft); border:1px solid var(--stroke); border-radius:14px; }
+.deal-card.deal-selected { border-color:var(--secondary); }
+.deal-card h3 { margin:4px 0 8px; color:var(--text); font:750 17px/1.35 var(--display); }
+.deal-card small, .deal-context { color:var(--secondary); font-size:12px; }
+.deal-context, .deal-terms, .deal-actions, .deal-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.deal-context { justify-content:space-between; margin-bottom:8px; }
+.deal-terms strong { font:800 22px/1.3 var(--display); color:var(--text); }
+.deal-state { display:inline-block; margin-top:10px; color:var(--secondary); font-size:12px; font-weight:700; }
+.deal-state.actionable { color:var(--text); }
+.deal-actions, .deal-form, .deal-order { margin-top:14px; }
+.deal-dialog .deal-card button { padding:11px 13px; background:var(--surface); }
+.deal-dialog .deal-card .deal-primary, .deal-start:hover { background:var(--logo-button); color:var(--logo-button-text); }
+.deal-card button:hover { border-color:var(--secondary); }
+.deal-card button:disabled { cursor:wait; opacity:.65; }
+.deal-form { align-items:flex-end; }
+.deal-form label { flex:1 1 160px; color:var(--text); font-size:13px; font-weight:650; }
+.deal-form input { display:block; width:100%; margin-top:6px; border:1px solid var(--stroke); background:var(--surface); color:var(--text); font-size:16px; padding:10px; border-radius:9px; }
+.deal-form button { min-height:42px; flex:1 0 auto; }
+.deal-dialog .deal-counter[hidden] { display:none; }
+@media(max-width:480px) {
+  .site-parts-dialog.deal-dialog { padding:14px; }
+  .deal-actions > button, .deal-order { flex:1 1 100%; width:100%; }
+  .deal-card { padding:12px; }
+}

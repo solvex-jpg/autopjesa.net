@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 180" fill="none">
+<defs>
+  <linearGradient id="housing" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#f3fbff"/><stop offset=".22" stop-color="#8599a5"/><stop offset=".52" stop-color="#1d303e"/><stop offset=".82" stop-color="#71838d"/><stop offset="1" stop-color="#d5e3e9"/></linearGradient>
+  <linearGradient id="lens" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#fff"/><stop offset=".34" stop-color="#e7f9ff"/><stop offset=".7" stop-color="#8adfff"/><stop offset="1" stop-color="#477a9a"/></linearGradient>
+  <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#a6efff" stop-opacity=".85"/><stop offset="1" stop-color="#64cfff" stop-opacity="0"/></linearGradient>
+  <filter id="glow" x="-80%" y="-180%" width="260%" height="460%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="shadow" x="-30%" y="-70%" width="160%" height="240%"><feGaussianBlur stdDeviation="7"/></filter>
+</defs>
+<style>
+.beam{transform-box:fill-box;transform-origin:center;animation:beam 1.15s ease-in-out infinite alternate}.led{animation:led .72s ease-in-out infinite alternate}
+@keyframes beam{from{opacity:.18;transform:scaleX(.88)}to{opacity:.88;transform:scaleX(1.04)}}
+@keyframes led{from{opacity:.78}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.beam,.led{animation:none}}
+</style>
+<ellipse cx="240" cy="144" rx="190" ry="13" fill="#000" opacity=".42" filter="url(#shadow)"/>
+<path class="beam" d="M150 84 5 26v116l145-40z" fill="url(#beam)"/><path class="beam" d="m330 84 145-58v116L330 102z" fill="url(#beam)"/>
+<g transform="translate(12 0)">
+  <path d="M27 89Q36 49 78 39l73-18q18-5 32 8l16 17q8 9 5 20l-9 26q-5 14-22 19l-99 20q-22 4-35-11Q25 108 27 89Z" fill="url(#housing)" stroke="#d7edf6" stroke-width="2.5"/>
+  <path d="M39 83Q47 57 81 49l65-16q15-4 25 7l14 15q5 5 2 13l-9 24q-3 9-15 12l-91 19q-17 4-27-8-9-10-6-32Z" fill="#101d29" stroke="#8faebb" stroke-width="2"/>
+  <path d="M48 81q8-18 32-24l62-15q11-3 19 6l12 13-9 27q-2 5-9 7l-83 18q-14 3-22-6-8-9-2-26Z" fill="url(#lens)"/>
+  <path d="M52 83q8-13 25-18l61-16q10-2 17 5" stroke="#fff" stroke-width="2" opacity=".8"/>
+  <path class="led" d="M54 91q5-10 17-14l56-14q10-3 16 4l7 7-73 21q-15 4-23-4Z" fill="#fff" filter="url(#glow)"/>
+  <path d="m83 105 64-18q9-2 13 5l-3 8-65 17q-10 2-15-4Z" fill="#b8f3ff" opacity=".96" filter="url(#glow)"/>
+  <path d="M44 112q8 12 22 9l90-19" stroke="#39cfff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+</g>
+<g transform="translate(468 0) scale(-1 1)">
+  <path d="M27 89Q36 49 78 39l73-18q18-5 32 8l16 17q8 9 5 20l-9 26q-5 14-22 19l-99 20q-22 4-35-11Q25 108 27 89Z" fill="url(#housing)" stroke="#d7edf6" stroke-width="2.5"/>
+  <path d="M39 83Q47 57 81 49l65-16q15-4 25 7l14 15q5 5 2 13l-9 24q-3 9-15 12l-91 19q-17 4-27-8-9-10-6-32Z" fill="#101d29" stroke="#8faebb" stroke-width="2"/>
+  <path d="M48 81q8-18 32-24l62-15q11-3 19 6l12 13-9 27q-2 5-9 7l-83 18q-14 3-22-6-8-9-2-26Z" fill="url(#lens)"/>
+  <path d="M52 83q8-13 25-18l61-16q10-2 17 5" stroke="#fff" stroke-width="2" opacity=".8"/>
+  <path class="led" d="M54 91q5-10 17-14l56-14q10-3 16 4l7 7-73 21q-15 4-23-4Z" fill="#fff" filter="url(#glow)"/>
+  <path d="m83 105 64-18q9-2 13 5l-3 8-65 17q-10 2-15-4Z" fill="#b8f3ff" opacity=".96" filter="url(#glow)"/>
+  <path d="M44 112q8 12 22 9l90-19" stroke="#39cfff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+</g>
+</svg>

@@ -1,0 +1,248 @@
+html[data-theme] body #car-parts-panel[hidden]{display:none}
+html[data-theme] body #car-parts-panel:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1.85fr) minmax(340px,1fr);grid-template-rows:auto auto auto;
+  align-items:center;gap:18px 22px;padding:22px;margin:20px 0;scroll-margin-top:92px;
+  background:var(--surface);border:1px solid var(--stroke);border-radius:19px;color:var(--text)
+}
+#car-parts-panel .diagram-heading h3{font:800 clamp(19px,2vw,26px)/1.2 var(--display);color:var(--text);letter-spacing:-.04em;outline:none}
+#car-parts-panel .diagram-heading p{color:var(--secondary);font:500 14px/1.5 var(--font)}
+#diagram-close{flex:none;border:0;background:var(--surface-soft);color:var(--text);width:36px;height:36px;border-radius:50%;font-size:22px}
+.part-map{overflow:hidden;border-radius:14px;background:#0d0e11;min-width:0;position:relative}
+.map-stage{position:relative;isolation:isolate;aspect-ratio:1902/1207;margin:1% 1% 0}
+.map-stage>img,.map-stage>.map-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.map-stage>img{object-fit:contain;mask-image:linear-gradient(transparent,#000 7% 92%,transparent)}
+.map-caption,.map-summary,.map-summary>div,#map-results{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.map-caption{padding:8px 16px 14px;font-size:12px;color:#bfc3c9}
+#map-vehicle,#map-reset{color:inherit;border:0;background:none;font:650 13px var(--font);text-decoration:underline;text-underline-offset:4px;padding:5px 0}
+#map-vehicle{color:white}
+#car-parts-panel .map-pin{
+  position:absolute;translate:-50% -50%;display:grid;place-items:center;width:clamp(28px,2.7vw,36px);aspect-ratio:1;
+  border:2px solid white;border-radius:50%;padding:0;background:#181b21;color:white;cursor:pointer;
+  font:800 12px/1 var(--font);box-shadow:0 2px 10px #0009,0 0 0 5px #ffffff24;touch-action:manipulation
+}
+.map-pin:before{position:absolute;content:"";inset:-6px;border-radius:50%}
+#car-parts-panel .map-pin:is(.part-selected,.is-over){background:var(--ap-red);border-color:#fff;color:#1b110b;box-shadow:0 0 0 6px #ff5d3044,0 3px 14px #0009}
+#car-parts-panel .map-pin:focus-visible{outline:3px solid #fff;outline-offset:5px}
+.map-lines g{fill:white;stroke:#15161b;stroke-width:3}
+.map-wire{fill:none;stroke:white;stroke-width:4;filter:drop-shadow(0 2px 3px #000)}
+.map-area{stroke:#ff7149;stroke-width:7;fill:#ff582f77;opacity:0}
+.map-lines g:is(.part-selected,.is-over) .map-area{opacity:1}
+.map-lines g:is(.part-selected,.is-over) .map-wire{stroke:#ff7149;stroke-width:7}
+#car-parts-panel .part-legend{grid-template-columns:repeat(2,minmax(0,1fr));align-self:stretch;align-content:center;gap:9px}
+html[data-theme] body #car-parts-panel .part-legend button{display:flex;align-items:center;gap:8px;padding:11px 9px;min-height:61px;border:1px solid var(--stroke);color:var(--text);border-radius:12px}
+#car-parts-panel .part-legend button i{display:grid;place-items:center;background:var(--surface-soft);width:27px;height:27px;border-radius:50%;font:750 11px var(--font);color:var(--text)}
+#car-parts-panel .part-legend button b{font-size:14px;color:var(--text)}
+#car-parts-panel .part-legend button small{color:var(--secondary);font-size:11px}
+#car-parts-panel .part-legend button .legend-arrow{font:600 16px/1 var(--font);color:var(--secondary)}
+html[data-theme] body #car-parts-panel .part-legend button:is(.part-selected,.is-over){border-color:var(--ap-red);background:color-mix(in srgb,var(--ap-red) 9%,var(--surface))}
+#car-parts-panel .part-legend button.part-selected i{color:#17100c;background:var(--ap-red)}
+#car-parts-panel .part-legend button.part-selected .legend-arrow{color:var(--ap-red)}
+.map-summary{grid-column:1/-1;border-top:1px solid var(--stroke);padding-top:15px}
+.map-summary>div{flex-wrap:wrap;justify-content:flex-start;font-size:14px}
+#map-reset{color:var(--secondary)}
+#map-results{border:none;border-radius:11px;font:800 14px var(--font);padding:12px 17px;flex:none;color:#1b0f09;background:var(--ap-red)}
+#map-results b{border-radius:20px;padding:2px 8px;background:#0001}
+#map-results svg{width:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1050px){
+ html[data-theme] body #car-parts-panel:not([hidden]){grid-template-columns:minmax(0,1fr);padding:15px;gap:13px}
+ #car-parts-panel .part-legend{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .part-map{width:100%}
+ .map-stage{max-width:690px;margin:auto}
+}
+@media(max-width:760px){
+ html[data-theme] body #car-parts-panel:not([hidden]){scroll-margin-top:74px;padding:12px;gap:12px}
+ #car-parts-panel .part-legend{grid-template-columns:1fr 1fr;gap:6px}
+ html[data-theme] body #car-parts-panel .part-legend button{min-height:41px;padding:6px;gap:6px}
+ #car-parts-panel .part-legend button b{font-size:12px}
+ #car-parts-panel .part-legend button small{display:none}
+ #car-parts-panel .part-legend button i{width:23px;height:23px}
+ #car-parts-panel .diagram-heading p{font-size:12px}
+ .map-stage{margin:10px 5px 6px}
+ .map-caption{padding:2px 11px 9px;font-size:11px}
+ #map-vehicle,#map-reset{font-size:12px}
+ .map-summary{align-items:stretch;flex-direction:column;gap:8px;padding-top:9px}
+ .map-summary>div{font-size:12px;gap:10px;justify-content:flex-start;padding-right:36px}
+ #map-results{justify-content:center;padding:11px}
+}
+@media(max-width:420px){
+ #car-parts-panel .map-pin{width:25px;font-size:10px}
+ .map-pin:before{inset:-4px}
+ #car-parts-panel .part-legend button .legend-arrow{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #car-parts-panel .map-pin{animation:map-arrive .36s cubic-bezier(.18,.87,.25,1.4) var(--delay) backwards;transition:background .2s,box-shadow .2s}
+ @keyframes map-arrive{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}
+ .map-area{transition:opacity .2s}
+ .map-pin.part-selected:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #ff693a;animation:map-signal .85s ease-out 2 both}
+ @keyframes map-signal{from{transform:scale(1);opacity:1}to{transform:scale(1.85);opacity:0}}
+}
+#car-parts-panel .map-tabs,#car-parts-panel .map-detail{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+#car-parts-panel .map-tabs{border-radius:13px;background:var(--surface-soft);padding:4px;width:min(100%,460px);flex-wrap:nowrap}
+#car-parts-panel .map-tabs button,#car-parts-panel .map-detail button{background:transparent;color:var(--text);border:1px solid transparent;cursor:pointer;font:700 13px/1.2 var(--font);border-radius:10px;padding:10px 13px}
+#car-parts-panel .map-tabs button{flex:1;padding-inline:4px}
+#car-parts-panel .map-detail[hidden]{display:none}
+#car-parts-panel .map-detail{align-items:center}
+#car-parts-panel .map-detail strong{font-size:14px;margin-right:8px}
+#car-parts-panel .map-detail button{border-color:var(--stroke);border-radius:22px}
+#car-parts-panel :is(.map-tabs,.map-detail) button:hover{border-color:var(--ap-red)}
+#car-parts-panel :is(.map-tabs,.map-detail) button[aria-pressed=true]{background:var(--ap-red);color:#1b110b}
+#car-parts-panel .part-legend button :is(b,small){white-space:normal;overflow-wrap:anywhere}
+#car-parts-panel .part-legend button i{flex-shrink:0}
+@media(max-width:760px){#car-parts-panel .map-detail strong{width:100%}#car-parts-panel .map-detail button{font-size:12px;padding:8px 10px}}
+#car-parts-panel .map-extra{grid-column:1/-1;display:flex;gap:8px}
+.map-extra input,.map-extra button,#map-selection button{border:1px solid var(--stroke);border-radius:10px;background:var(--surface-soft);color:var(--text);font:600 13px var(--font);padding:10px 12px}
+.map-extra input{min-width:0;flex:1}
+#map-selection{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+#map-selection button{border-radius:18px;padding:6px 10px;overflow-wrap:anywhere}
+#map-selection button:hover,.map-extra button:hover{border-color:var(--ap-red)}
+.vehicle-preview:not([hidden]){display:flex;align-items:center;justify-content:center;grid-column:1/-1;gap:18px;padding:8px 16px;border-radius:14px;overflow:hidden;background:#0d0e13;color:white}
+.vehicle-preview[hidden],.seller-year[hidden]{display:none!important}
+.vehicle-preview .vehicle-render{flex:0 0 min(47%,300px);aspect-ratio:1.55;overflow:hidden;border-radius:9px}
+.vehicle-preview strong,.vehicle-preview small{display:block;overflow-wrap:anywhere;color:#fff!important}
+.vehicle-preview strong{font:750 clamp(15px,2vw,23px)/1.25 var(--display)}
+.vehicle-preview small{margin-top:6px;color:#c7c9d1!important;font:500 12px/1.4 var(--font)}
+.vehicle-preview a{color:inherit;text-decoration:underline}
+.map-stage>img[hidden],.map-model[hidden]{display:none!important}
+#car-parts-panel .map-detail:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;padding:12px;
+ background:var(--surface-soft);border:1px solid var(--stroke);border-radius:16px
+}
+#car-parts-panel .part-choices{display:flex;flex-wrap:wrap;align-content:center;gap:8px}
+#car-parts-panel .part-choices strong{width:100%;margin:0 0 4px;font:750 18px/1.25 var(--display)}
+.part-closeup{display:grid;grid-template-columns:minmax(0,55%) minmax(0,1fr);align-items:center;gap:14px;padding:10px;background:#0d1016;border-radius:12px;color:white;overflow:hidden}
+#car-parts-panel .part-closeup .installed-view{
+ width:100%;position:relative;aspect-ratio:1.5;overflow:hidden;background:#0a0d12;border:0;padding:0;
+ border-radius:9px;cursor:zoom-in;display:block
+}
+.installed-view>svg{position:absolute;right:6px;bottom:6px;color:#fff;border-radius:7px;box-sizing:content-box;padding:5px;background:#07090dc7}
+.installed-art{display:block;width:100%;height:100%;background-repeat:no-repeat;transform:scaleX(var(--mirror,1)) scale(1.025)}
+#car-parts-panel .installed-info small{display:block;color:#ff996e;font:750 10px/1.4 var(--font);text-transform:uppercase;letter-spacing:.09em}
+#car-parts-panel .installed-info b{display:block;color:white;font:750 18px/1.2 var(--display);overflow-wrap:anywhere;margin:4px 0}
+#car-parts-panel .installed-info p{color:#c7ced8;font:500 13px/1.4 var(--font);margin:0;overflow-wrap:anywhere}
+#car-parts-panel .part-closeup .closeup-replay{display:inline-block;margin-top:9px;padding:6px 11px;background:#ffffff0d;color:#fff;border:1px solid #ffffff40;font-size:12px}
+#car-parts-panel .part-closeup .closeup-replay:hover{border-color:#fa885b}
+dialog.installation-zoom{
+ position:fixed;inset:0;margin:auto;padding:0;width:min(93vw,630px);max-height:92dvh;overflow:auto;
+ color:#fff;background:#101319;border:1px solid #ffffff29;border-radius:19px;box-shadow:0 22px 80px #0009
+}
+.installation-zoom::backdrop{background:#030609cf;backdrop-filter:blur(7px)}
+.installation-zoom>div{padding:18px}
+.installation-zoom h3{margin:0 45px 5px 0;font:750 23px/1.2 var(--display);color:white}
+.installation-zoom p,.installation-zoom small{display:block;margin:0;color:#c8cfd9;font:500 14px/1.4 var(--font)}
+.installation-zoom small{font-size:12px}
+.installation-zoom .installed-close{position:absolute;top:13px;right:14px;border:1px solid #ffffff29;color:white;background:#222831;width:36px;height:36px;border-radius:50%;font:500 24px/1 var(--font);cursor:pointer}
+.installed-large{margin:15px auto;aspect-ratio:1.5;width:min(100%,91dvh);border-radius:11px;overflow:hidden}
+.installed-large.isolated{aspect-ratio:1;width:min(100%,54dvh)}
+@media(prefers-reduced-motion:no-preference){
+ .installation-zoom[open] .installed-large{animation:installed-in .34s ease-out}
+ @keyframes installed-in{from{opacity:0;scale:.92}}
+}
+@media(max-width:960px){
+ #car-parts-panel .map-detail:not([hidden]){grid-template-columns:1fr;gap:12px;padding:9px}
+ .part-closeup{grid-template-columns:minmax(0,50%) minmax(0,1fr);gap:12px}
+ #car-parts-panel .part-choices{gap:6px}
+ #car-parts-panel .part-choices strong{font-size:15px}
+}
+@media(max-width:540px){
+ .part-closeup{padding:7px;gap:9px}
+ #car-parts-panel .installed-info b{font-size:15px}
+ #car-parts-panel .installed-info p{font-size:12px}
+ #car-parts-panel .part-closeup .closeup-replay{padding:5px 8px;font-size:11px}
+}
+.map-model{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.vehicle-render{overflow:hidden;display:grid;align-items:center}
+#car-parts-panel .diagram-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px}
+#car-parts-panel .part-map{background:#090c11;border:1px solid #ffffff17}
+.map-stage:not(.in-cabin){aspect-ratio:1902/1055}
+.map-model{inset:10.806% 0}
+.car-illustration{display:block;width:100%;height:100%;object-fit:contain}
+.map-stage.arriving .map-lines,#car-parts-panel .map-stage.arriving .map-pin{opacity:0;pointer-events:none;animation:none}
+.map-caption{border-top:1px solid #ffffff16;min-height:42px;padding:8px 13px;gap:9px}
+#car-parts-panel .map-caption button{display:flex;align-items:center;gap:5px;color:#f5f6fa;background:none;border:0;padding:5px 0;font:650 12px var(--font);cursor:pointer}
+#car-parts-panel .map-caption button[hidden]{display:none}
+#car-parts-panel .map-caption button:hover{color:#ff966c}
+#car-parts-panel .map-pin{width:clamp(25px,2.1vw,32px);background:#151b24;border:1px solid #b6c1cd92;box-shadow:0 2px 8px #0006;color:#fff;font-size:11px}
+#car-parts-panel .map-pin:is(.part-selected,.is-over){background:#ff7442;border-color:#ffc099;box-shadow:0 0 0 4px #ff602522;color:#160d0a}
+.map-lines .map-wire{stroke:#e8f3ffb5;stroke-width:1px;vector-effect:non-scaling-stroke}
+.map-lines g:is(.part-selected,.is-over) .map-wire{stroke-width:1.6px}
+#car-parts-panel .map-stage{margin:7px auto;width:98%}
+@media(max-width:440px){
+ #car-parts-panel .map-caption{font-size:10px;gap:6px;padding:6px 9px}
+ #car-parts-panel .map-caption button{font-size:11px}
+ #car-parts-panel .map-caption .car-replay span{display:none}
+ #car-parts-panel .map-caption .car-replay{padding:7px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .map-stage:not(.arriving) .map-lines{animation:ap-lines-in .32s both}
+ @keyframes ap-lines-in{from{opacity:0}to{opacity:1}}
+ .map-stage.in-cabin img{animation:ap-lines-in .35s both}
+}
+#car-parts-panel .part-map{scroll-margin-top:84px}
+.map-location:not([hidden]){display:block;margin:6px 12px 0;text-align:center;font:750 14px/1.4 var(--font);color:#ff926b;overflow-wrap:anywhere}
+.map-lines .has-target>circle,.map-lines .has-target>.map-area{display:none}
+.map-lines .part-targets ellipse{
+ fill:#ff602922;stroke:#ff7845;stroke-width:2px;vector-effect:non-scaling-stroke;
+ filter:drop-shadow(0 0 7px #ff5027);transform-box:fill-box;transform-origin:center
+}
+@media(prefers-reduced-motion:no-preference){
+ .map-lines .part-targets ellipse.latest{animation:ap-locate .6s ease-in-out 3 alternate}
+ @keyframes ap-locate{from{fill:#ff602946}to{fill:#ff602960;stroke:#ffbd79;transform:scale(1.12)}}
+}
+.map-lines .part-targets ellipse.latest{stroke:#ff9a5a;stroke-width:3px;fill:#ff60293d}
+.map-stage:not(.arriving) .touch-regions ellipse{pointer-events:all;cursor:pointer;touch-action:manipulation;fill:transparent;stroke:none}
+.map-stage.arriving .touch-regions ellipse{pointer-events:none}
+.part-hover-name:not([hidden]){
+ position:absolute;z-index:2;translate:-50% calc(-100% - 20px);pointer-events:none;
+ background:#0b1019f5;color:#fff;border:1px solid #ff8d58ad;box-shadow:0 4px 16px #0006;
+ padding:6px 10px;border-radius:8px;font:700 12px/1.25 var(--font);text-align:center;max-width:50%
+}
+@media(hover:hover){
+ .map-stage .touch-regions ellipse.is-pointed{fill:#ff753a1f;stroke:#ff9c66;stroke-width:1.5px;vector-effect:non-scaling-stroke}
+}
+.ap-part-lens,.ap-internals,.ap-internals>span{position:absolute;pointer-events:none}
+.ap-part-lens,.ap-internals>span{translate:-50% -50%;aspect-ratio:152/104}
+.ap-part-lens{isolation:isolate;--xray-accent:var(--ap-red,#ff5d30)}
+.ap-part-lens::before{
+ content:"";position:absolute;inset:-35%;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse,color-mix(in srgb,var(--xray-accent) 45%,transparent),transparent 67%)
+}
+.ap-part-lens[hidden],.arriving .ap-part-lens,.ap-internals,.ap-internals>span[hidden]{display:none}
+.ap-assembly{width:100%;height:100%;display:block;overflow:visible;pointer-events:none}
+.map-stage.is-xray:not(.arriving) .car-illustration{filter:url(#ap-radiograph)}
+.map-stage.is-xray:not(.arriving)>img{filter:url(#ap-radiograph)}
+.map-stage.is-xray:not(.arriving) .ap-internals{display:block;inset:0;opacity:.42}
+.ap-internals .ap-assembly *{animation:none!important;stroke:#acdaef;stroke-width:1.55}
+.ap-internals .ap-assembly [fill]:not([fill="none"]){fill:#19384c80}
+.ap-part-lens .ap-assembly,.installed-art .ap-assembly{
+ filter:drop-shadow(0 0 2px #ff6029be) drop-shadow(0 0 7px #ff592748)
+}
+:is(.ap-part-lens,.installed-art) .ap-assembly [stroke]{stroke:#ffad76}
+:is(.ap-part-lens,.installed-art) .ap-assembly [fill]:not([fill="none"]){fill:#f94a174a}
+:is(.ap-part-lens,.installed-art) .ap-assembly :is([fill="#ff814b"],[fill="#d44d23"],[fill="#82ddff"],[fill="#c2d3e1"]){fill:var(--ap-red,#ff5d30);stroke:#ffe0bc}
+:is(.ap-part-lens,.installed-art) .ap-assembly [stroke="#ff814b"]{stroke:#ff6a37}
+.ap-part-lens .ap-assembly [stroke]{stroke-width:2.4}
+.map-stage.is-xray .map-lines>g:not(.part-selected,.touch-regions,.is-over){opacity:.43}
+.map-stage.is-xray .map-lines>g.part-selected .map-wire{stroke:var(--ap-red,#ff5d30);opacity:.76}
+.installed-art{background:radial-gradient(ellipse,#39221f,#0b111b 75%);overflow:hidden;display:grid;place-items:center}
+.installed-art .ap-assembly{width:85%;height:90%}
+#car-parts-panel .installed-view .installed-art{position:absolute;inset:0}
+#car-parts-panel .map-stage:has(.ap-part-lens:not([hidden])) .map-lines .latest{opacity:0;animation:none}
+@media(prefers-reduced-motion:no-preference){
+ .ap-spin,.ap-steer,.ap-needle,.ap-compress,.ap-wipe,.ap-pulse,.ap-stroke{transform-box:fill-box;transform-origin:center}
+ .ap-spin{animation:ap-rotor 3.4s linear infinite}
+ .ap-steer{animation:ap-turn 2.9s ease-in-out infinite alternate}
+ .ap-needle{animation:ap-turn 1.4s ease-in-out infinite alternate;transform-origin:right bottom}
+ .ap-wipe{animation:ap-wipe 1.5s ease-in-out infinite alternate;transform-origin:left bottom}
+ .ap-pulse{animation:ap-light 1.4s ease-in-out infinite alternate}
+ .ap-compress{animation:ap-compress 1.15s ease-in-out infinite alternate;transform-origin:center bottom}
+ .ap-stroke{animation:ap-stroke .65s ease-in-out infinite alternate}
+ .ap-assembly>path:only-child,.ap-assembly>rect:only-child{animation:ap-light 1.6s ease-in-out infinite alternate}
+ .installed-art .ap-assembly{animation:ap-assemble .65s ease-out}
+ @keyframes ap-assemble{from{opacity:.25;transform:translateY(7%) scale(.76)}}
+ @keyframes ap-rotor{to{transform:rotate(360deg)}}
+ @keyframes ap-turn{from{transform:rotate(-27deg)}to{transform:rotate(39deg)}}
+ @keyframes ap-wipe{to{transform:rotate(-42deg)}}
+ @keyframes ap-light{from{opacity:.62}to{opacity:1;filter:drop-shadow(0 0 3px #ff7038)}}
+ @keyframes ap-compress{to{transform:scaleY(.68)}}
+ @keyframes ap-stroke{from{transform:translateY(-10px)}to{transform:translateY(6px)}}
+}

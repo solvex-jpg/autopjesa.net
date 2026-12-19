@@ -48,48 +48,55 @@
     refreshOrders();
   };
 
-  placeCustomerOrders = async function () {
+  const localCheckout = placeCustomerOrders;
+  const submitCart = document.getElementById('place-orders-button');
+  submitCart.removeEventListener('click', placeCustomerOrders);
+  submitCart.addEventListener('click', () => placeCustomerOrders());
+  let submitting = false;
+  placeCustomerOrders = async function (directListingId = '', offerId) {
+    if (location.protocol === 'file:') return localCheckout(directListingId);
     const user = currentUser();
     if (!user) { openAuth('login'); return; }
-    const items = cart.filter(item => item.buyerEmail === user.email);
+    if (submitting) return;
+    const items = directListingId
+      ? [{ listingId: directListingId, quantity: offerId ? 1 : Math.max(1, Math.floor(Number(document.getElementById('detail-quantity')?.value) || 1)), offerId }]
+      : cart.filter(item => item.buyerEmail === user.email).map(item => ({ listingId: item.listingId, quantity: item.quantity }));
     if (!items.length) return;
-    const button = document.getElementById('place-orders-button');
-    button.disabled = true;
+    submitting = true;
+    submitCart.disabled = true;
     try {
+      if (!offerId && !await window.prepareOrder(items)) return;
       const response = await fetch('/api/orders', {
         method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ items: items.map(item => ({ listingId: item.listingId, quantity: item.quantity })) }),
+        body: JSON.stringify({ items }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Porosia nuk mund të ruhet.');
       const order = result.order;
-      const previousOrders = customerOrders;
+      if (currentUser()?.email !== user.email) return;
       customerOrders = [order, ...customerOrders.filter(entry => entry.id !== order.id)];
-      cart = cart.filter(item => item.buyerEmail !== user.email);
-      saveCustomerOrders(); saveCart();
-      const grouped = new Map();
-      order.items.forEach(item => {
-        if (!grouped.has(item.sellerEmail)) grouped.set(item.sellerEmail, []);
-        grouped.get(item.sellerEmail).push(item);
-      });
-      grouped.forEach((group, sellerEmail) => {
-        const first = group[0], context = `order:${order.id}`;
-        let thread = chats.find(entry => entry.buyerEmail === user.email && entry.sellerEmail === sellerEmail && entry.context === context);
-        if (!thread) {
-          thread = { id: crypto.randomUUID(), buyerEmail: user.email, sellerEmail, sellerName: first.seller, context, listingTitle: `Kërkesë porosie · ${group.map(item => item.title).join(', ')}`, messages: [], created: Date.now() };
-          chats.unshift(thread);
-        }
-        thread.messages.push({ id: crypto.randomUUID(), senderEmail: user.email, text: `Përshëndetje, dëshiroj të porosis këto pjesë: ${group.map(item => `${item.quantity || 1} × ${item.title} (${fmt(Number(item.price) * (Number(item.quantity) || 1))})`).join('; ')}. Ju lutem më konfirmoni disponueshmërinë dhe mënyrën e dorëzimit.`, created: Date.now() });
-      });
-      if (grouped.size) persistChats();
-      await refreshOrders();
-      renderCustomerOrders();
-      setCustomerTab('orders');
+      if (!directListingId) {
+        cart = cart.filter(item => item.buyerEmail !== user.email);
+        try { saveCart(); } catch {}
+        renderCartBadge();
+      }
+      try { saveCustomerOrders(); } catch {}
+      window.refreshMarketStock();
+      if (directListingId) {
+        closeModals();
+        openCustomerOrders('orders');
+      } else {
+        await refreshOrders();
+        setCustomerTab('orders');
+      }
       toast('Kërkesa e porosisë u dërgua. Mund ta përcjellësh statusin këtu.');
+      return order;
     } catch (error) {
+      if (offerId) throw error;
       toast(error.message || 'Porosia nuk u ruajt. Provo përsëri.');
     } finally {
-      button.disabled = false;
+      submitting = false;
+      submitCart.disabled = !cart.some(item => item.buyerEmail === currentUser()?.email);
     }
   };
 
@@ -104,6 +111,7 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Statusi nuk u ruajt.');
+      window.refreshMarketStock();
       await refreshOrders();
       toast('Statusi i porosisë u përditësua.');
     } catch (error) {

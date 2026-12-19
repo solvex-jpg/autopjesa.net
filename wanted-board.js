@@ -1,0 +1,264 @@
+'use strict';
+
+const WANTED_STORAGE_KEY = 'autopjese-wanted-requests-v1';
+let wantedRequests = (() => {
+  if(location.protocol!=='file:')return [];
+  try { return JSON.parse(localStorage.getItem(WANTED_STORAGE_KEY) || '[]'); }
+  catch { return []; }
+})();
+
+function saveWantedLocally() {
+  if(location.protocol!=='file:')return;
+  try { localStorage.setItem(WANTED_STORAGE_KEY, JSON.stringify(wantedRequests)); }
+  catch { toast('Kërkesa nuk u ruajt. Provo përsëri.'); }
+}
+
+function renderWantedRequests() {
+  const grid = document.getElementById('wanted-request-grid');
+  const empty = document.getElementById('wanted-empty');
+  const user = currentUser();
+  const visible = wantedRequests.filter(item => Date.now() - Number(item.created || 0) < 30 * 86400000)
+    .sort((a, b) => Number(b.created) - Number(a.created));
+  empty.hidden = visible.length > 0;
+  grid.innerHTML = visible.map(item => {
+    const fitment = [item.make, item.model, item.year].filter(Boolean).join(' · ');
+    const own = user?.email === item.email;
+    const offers = Array.isArray(item.offers) ? item.offers : [];
+    const offerCount = Number(item.offerCount ?? offers.length) || 0;
+    const ownOffers = offers.filter(offer => offer.sellerEmail === user?.email);
+    const actions = own
+      ? `<button type="button" data-wanted-toggle="${safe(item.id)}">Shiko ofertat (${offerCount})</button><button class="wanted-delete" type="button" data-wanted-delete="${safe(item.id)}">Hiqe kërkesën</button>`
+      : `<button class="wanted-chat" type="button" data-wanted-chat="${safe(item.email)}" data-wanted-name="${safe(item.name)}">Bisedo</button>${ownOffers.length ? `<button type="button" data-wanted-toggle="${safe(item.id)}">Oferta ime (${ownOffers.length})</button>` : `<button class="wanted-send-offer" type="button" data-wanted-offer="${safe(item.id)}">Dërgo ofertë</button>`}`;
+    const visibleOffers = own ? offers : ownOffers;
+    const offerCards = visibleOffers.length ? visibleOffers.map(offer => `<article class="wanted-offer-card"><div><b>${safe(offer.productTitle)}</b><small>${safe(offer.sellerName)} · ${safe(offer.condition || 'Gjendja nuk është shënuar')}${offer.deliveryMethod ? ` · ${safe(deliveryName(offer.deliveryMethod))}` : ''}</small><small>Garancia · ${Number(offer.warrantyMonths)||0} muaj ${offer.shippingPrice!=null&&offer.deliveryMethod!=='pickup'?' · Posta '+fmt(offer.shippingPrice):''}</small>${offer.installationAvailable ? `<small>Montimi në servis: +${fmt(offer.installationPrice)}</small>` : ''}${offer.message ? `<p>${safe(offer.message)}</p>` : ''}</div><strong>${fmt(offer.priceEUR)}</strong><button type="button" class="wanted-chat" data-wanted-chat="${safe(offer.sellerEmail)}" data-wanted-name="${safe(offer.sellerName)}" data-wanted-listing="${safe(offer.listingId)}">Bisedo</button><button type="button" class="wanted-product-link" data-offer-listing="${safe(offer.listingId)}">Shiko pjesën</button>${own&&offer.ordered?'<small>Porositur</small>':own&&offer.accepted?'<button data-deal="'+safe(offer.dealId)+'">Vazhdo me porosinë</button>':own&&offer.valid&&!item.closed?'<button data-choose="'+safe(offer.id)+'">Zgjidh ofertën</button>':''}</article>`).join('') : own ? '<p class="wanted-no-offers">Ende nuk ke oferta. Shitësit mund të të dërgojnë ofertë për pjesën që po kërkon.</p>' : '';
+    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy"><b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" hidden>${offerCards}</div>` : ''}</div></article>`;
+  }).join('');
+}
+
+function deliveryName(method) {
+  return ({ post: 'Me postë', pickup: 'Marrje në servis', both: 'Postë ose servis' })[method] || method;
+}
+
+function openWantedOffer(requestId) {
+  const user = currentUser();
+  if (!user) {
+    toast('Hyr në llogari për të dërguar ofertë.');
+    openAuth('login');
+    return;
+  }
+  const request = wantedRequests.find(item => item.id === requestId);
+  if (!request || request.email === user.email) return;
+  const products = listings.filter(item => item.email === user.email && item.status !== 'sold');
+  if (!products.length) {
+    toast('Publiko një produkt në shitje para se të dërgosh ofertë.');
+    return;
+  }
+  const select = document.getElementById('wanted-offer-product');
+  select.innerHTML = products.map(item => `<option value="${safe(item.id)}">${safe(item.title)} · ${fmt(item.price)}</option>`).join('');
+  document.getElementById('wanted-offer-form').reset();
+  select.value = products.find(x=>x.id===request.suggested)?.id||products[0].id;
+  document.getElementById('wanted-offer-form').dataset.requestId = requestId;
+  document.getElementById('wanted-offer-error').textContent = '';
+  updateWantedOfferProduct();
+  showModal('wanted-offer-modal');
+}
+
+function updateWantedOfferProduct() {
+  const form = document.getElementById('wanted-offer-form');
+  const item = listings.find(entry => entry.id === form.elements.listingId.value && entry.email === currentUser()?.email && entry.status !== 'sold');
+  if (!item) return;
+  form.elements.price.value = Number(item.price || 0).toFixed(2);
+  document.getElementById('wanted-offer-product-info').textContent = `${item.condition || 'Gjendja nuk është shënuar'} · ${deliveryName(item.deliveryMethod || '')}${item.installationAvailable ? ` · Montim +${fmt(item.installationPrice)}` : ''}`;
+}
+
+let wantedVersion=0;
+async function refreshWantedRequests() {
+  if(location.protocol==='file:')return;
+  const version=++wantedVersion;
+  try {
+    const response = await fetch('/api/wanted', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error('API unavailable');
+    const data = await response.json();
+    if(version!==wantedVersion)return;
+    wantedRequests = Array.isArray(data.requests) ? data.requests : [];
+    saveWantedLocally();
+    document.getElementById('wanted-board-note').textContent = 'Kërkesat aktive qëndrojnë në faqe për 30 ditë. Biseda bëhet përmes AUTOPJESA.NET.';
+    renderWantedRequests();
+  } catch {
+    document.getElementById('wanted-board-note').textContent = 'Në këtë version kërkesat ruhen në këtë shfletues. Për t’i parë të gjithë, serveri duhet të jetë aktiv.';
+  }
+}
+
+document.getElementById('wanted-create').addEventListener('click', () => {
+  if (!currentUser()) {
+    toast('Hyr ose krijo llogari për të publikuar kërkesë.');
+    openAuth('register');
+    return;
+  }
+  document.getElementById('wanted-form').reset();
+  document.getElementById('wanted-error').textContent = '';
+  showModal('wanted-modal');
+});
+
+document.getElementById('wanted-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const user = currentUser();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const error = document.getElementById('wanted-error');
+  const submit = form.querySelector('[type="submit"]');
+  if (!user) {
+    closeModals();
+    openAuth('register');
+    return;
+  }
+  const title = String(data.get('title') || '').trim();
+  const description = String(data.get('description') || '').trim();
+  const make = String(data.get('make') || '').trim();
+  const model = String(data.get('model') || '').trim();
+  if (containsProfanity(`${title} ${description} ${make} ${model}`)) {
+    const locked = recordProfanityStrike(user);
+    error.textContent = locked ? 'Llogaria u bllokua për 24 orë.' : 'Kërkesa përmban fjalë fyese. Hiqi para publikimit.';
+    return;
+  }
+  const request = {
+    id: crypto.randomUUID(), title, description, make, model, autoMatch:data.has('autoMatch'), oem:String(data.get('oem')||'').trim(),
+    category: String(data.get('category') || '').trim(),
+    year: String(data.get('year') || '').trim(), city: String(data.get('city') || '').trim(),
+    name: user.accountType === 'business' && user.businessName ? user.businessName : user.name,
+    email: user.email, created: Date.now()
+  };
+  submit.disabled = true;
+  error.textContent = '';
+  try {
+    if(location.protocol==='file:'){wantedRequests.unshift(request);saveWantedLocally();toast('Kërkesa u ruajt vetëm në këtë pajisje.');}
+    else {
+    const response=await fetch('/api/wanted',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.message||'Kërkesa nuk u ruajt.');
+    wantedRequests=result.requests;
+    toast(request.autoMatch?'Shitës të njoftuar · '+result.sellerCount:'Kërkesa u publikua.');
+    }
+  } catch(e) {
+    error.textContent=e.message;return;
+  } finally {
+    submit.disabled = false;
+  }
+  renderWantedRequests();
+  closeModals();
+  document.getElementById('wanted-board').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+document.getElementById('wanted-request-grid').addEventListener('click', async event => {
+  const choice=event.target.closest('[data-choose],[data-deal]');
+  if(choice){
+    if(choice.dataset.deal)return window.openListingOffers(choice.dataset.deal);
+    if(!confirm('Ta zgjedhësh këtë ofertë dhe ta mbyllësh kërkesën për oferta të tjera?'))return;
+    choice.disabled=true;
+    try{
+      const requestId=choice.closest('[data-request-id]').dataset.requestId;
+      const res=await fetch('/api/wanted/choose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId,offerId:choice.dataset.choose})});
+      const result=await res.json();
+      if(!res.ok)throw Error(result.message||'Oferta nuk është aktive.');
+      await refreshWantedRequests();
+      window.openListingOffers(result.dealId);
+    }catch(e){toast(e.message)}finally{choice.disabled=false}
+    return;
+  }
+  const chat = event.target.closest('[data-wanted-chat]');
+  if (chat) {
+    openChat(chat.dataset.wantedChat, chat.dataset.wantedName, chat.dataset.wantedListing || '');
+    return;
+  }
+  const product = event.target.closest('[data-offer-listing]');
+  if (product) { closeModals(); openDetail(product.dataset.offerListing); return; }
+  const offerButton = event.target.closest('[data-wanted-offer]');
+  if (offerButton) { openWantedOffer(offerButton.dataset.wantedOffer); return; }
+  const toggleOffers = event.target.closest('[data-wanted-toggle]');
+  if (toggleOffers) {
+    const panel = document.querySelector(`[data-wanted-offers="${CSS.escape(toggleOffers.dataset.wantedToggle)}"]`);
+    if (panel) panel.hidden = !panel.hidden;
+    return;
+  }
+  const remove = event.target.closest('[data-wanted-delete]');
+  if (!remove) return;
+  const user = currentUser();
+  if(location.protocol!=='file:'){
+    try{
+      const response=await fetch('/api/wanted/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:remove.dataset.wantedDelete})});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.message||'Kërkesa nuk u hoq.');
+      wantedRequests=result.requests;renderWantedRequests();
+    }catch(e){toast(e.message)}
+    return;
+  }
+  wantedRequests = wantedRequests.filter(item => !(item.id === remove.dataset.wantedDelete && item.email === user?.email));
+  saveWantedLocally();
+  renderWantedRequests();
+
+});
+
+document.getElementById('wanted-offer-product').addEventListener('change', updateWantedOfferProduct);
+document.getElementById('wanted-offer-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const user = currentUser();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const error = document.getElementById('wanted-offer-error');
+  const submit = form.querySelector('[type="submit"]');
+  const request = wantedRequests.find(item => item.id === form.dataset.requestId);
+  const product = listings.find(item => item.id === String(data.get('listingId')) && item.email === user?.email && item.status !== 'sold');
+  const message = String(data.get('message') || '').trim();
+  if (!user || !request || !product) { error.textContent = 'Njoftimi ose produkti nuk është më i disponueshëm.'; return; }
+  if (containsProfanity(message)) {
+    const locked = recordProfanityStrike(user);
+    error.textContent = locked ? 'Llogaria u bllokua për 24 orë.' : 'Mesazhi përmban fjalë fyese. Hiqi para dërgimit.';
+    return;
+  }
+  const offer = {
+    id: crypto.randomUUID(), requestId: request.id, listingId: product.id,
+    productTitle: product.title, sellerEmail: user.email,
+    sellerName: user.accountType === 'business' && user.businessName ? user.businessName : user.name,
+    condition: product.condition || '', deliveryMethod: product.deliveryMethod || '',
+    installationAvailable: Boolean(product.installationAvailable),
+    installationPrice: Number(product.installationPrice) || 0,
+    priceEUR: Number(data.get('price')), message, created: Date.now()
+  };
+  if (!Number.isFinite(offer.priceEUR) || offer.priceEUR <= 0) { error.textContent = 'Vendos një çmim të vlefshëm.'; return; }
+  submit.disabled = true;
+  error.textContent = '';
+  let apiFailure = '';
+  try {
+    const response = await fetch('/api/wanted/offers', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ requestId: request.id, listingId: product.id, priceEUR: offer.priceEUR, message })
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      if (result.error === 'seller_product_not_found') apiFailure = 'Pjesa nuk është më në shitje. Sinkronizo njoftimet e tua me serverin dhe provo përsëri.';
+      else apiFailure = result.error === 'own_request' ? 'Nuk mund t’i dërgosh ofertë kërkesës sate.' : 'Oferta nuk u pranua nga serveri. Rifresko faqen dhe provo përsëri.';
+      apiFailure=result.message||apiFailure;throw new Error(apiFailure);
+    }
+    await refreshWantedRequests();
+    toast('Oferta u dërgua te blerësi.');
+  } catch {
+    if (apiFailure) { error.textContent = apiFailure; return; }
+    request.offers = Array.isArray(request.offers) ? request.offers : [];
+    request.offers.push(offer);
+    request.offerCount = request.offers.length;
+    saveWantedLocally();
+    renderWantedRequests();
+    toast('Oferta u ruajt në këtë shfletues; serveri nuk është aktiv për shpërndarje.');
+  } finally { submit.disabled = false; }
+  closeModals();
+});
+
+renderWantedRequests();
+refreshWantedRequests();
+window.addEventListener('autopjese-data-synced', () => refreshWantedRequests());
+
+let wantedViewer=currentUser()?.email;
+window.addEventListener('autopjese:account-change',()=>{
+  if(location.protocol==='file:'||wantedViewer===currentUser()?.email)return;
+  wantedViewer=currentUser()?.email;wantedRequests=[];renderWantedRequests();refreshWantedRequests();
+});

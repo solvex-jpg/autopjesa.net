@@ -22,8 +22,11 @@
       if (user) putAccountData(user.email).catch(() => {});
     }, 350);
   };
+  let listingRevision = 0;
   const syncAccountData = async user => {
-    const [remote, remoteListings] = await Promise.all([request('/api/account-data').catch(() => ({ data: {} })), request('/api/listings').catch(() => ({ listings: [] }))]);
+    const snapshot = listingRevision;
+    const [remote, remoteListings] = await Promise.all([request('/api/account-data').catch(() => ({ data: {} })), request('/api/listings').catch(() => null)]);
+    if (currentUser()?.email !== user.email) return;
     const localData = accountDataFor(user.email), hasRemoteData = Object.values(remote.data || {}).some(value => Array.isArray(value) && value.length);
     if (hasRemoteData) {
       for (const key of privateKeys) if (Object.hasOwn(remote.data, key)) {
@@ -37,23 +40,27 @@
     } else if (Object.values(localData).some(value => Array.isArray(value) && value.length)) {
       await putAccountData(user.email, localData).catch(() => {});
     }
-    const localOwned = listings.filter(item => item.email === user.email), stored = Array.isArray(remoteListings.listings) ? remoteListings.listings : [];
-    const merged = new Map([...localOwned, ...stored].map(item => [item.id, item]));
-    listings = [...listings.filter(item => !item.email), ...Array.from(merged.values())];
-    if (localOwned.length) await request('/api/listings', { method: 'PUT', body: body({ listings: Array.from(merged.values()) }) }).catch(() => {});
-    try { localStorage.setItem(STORAGE.listings, JSON.stringify(listings)); } catch {}
+    if (currentUser()?.email !== user.email) return;
+    if (Array.isArray(remoteListings?.listings) && snapshot === listingRevision) {
+      const stored = new Map(remoteListings.listings.map(item => [item.id, item]));
+      const local = new Map([...(savedListings || []), ...listings].filter(item => item.email === user.email).map(item => [item.id,item]));
+      const missing = [...local.values()].filter(item => !stored.has(item.id));
+      listings = [...listings.filter(item => !item.email), ...missing, ...stored.values()];
+      if (missing.length) saveListings(missing).catch(() => toast('Disa postime lokale nuk u sinkronizuan.'));
+      try { localStorage.setItem(STORAGE.listings, JSON.stringify(listings)); } catch {}
+    }
     renderAccount(); renderListings(); renderCustomerOrders();
+    window.dispatchEvent(new Event('autopjese-data-synced'));
   };
   const originalSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (key, value) {
     originalSetItem.call(this, key, value);
     if (this === localStorage && privateKeys.includes(String(key))) scheduleAccountDataSync();
   };
-  const previousPersist = persist;
-  persist = function () {
-    previousPersist();
-    const user = currentUser();
-    if (user) request('/api/listings', { method: 'PUT', body: body({ listings: listings.filter(item => item.email === user.email) }) }).catch(() => {});
+  const saveListings = items => request('/api/listings', { method:'PATCH', body:body({listings:items}) });
+  if (location.protocol !== 'file:') window.saveMarketPart = async item => {
+    await saveListings([item]);
+    listingRevision++;
   };
   const setSignedInUser = user => {
     users = users.filter(item => item.email !== user.email).concat(user);
@@ -181,6 +188,11 @@
   request('/api/auth/me').then(({ user }) => {
     if (!user) {
       if (currentEmail) { currentEmail = ''; sessionStorage.removeItem('autopjese-session'); renderAccount(); }
+      request('/api/listings').then(result => {
+        if (currentUser() || !Array.isArray(result.listings)) return;
+        listings = [...listings.filter(item => !item.email), ...result.listings];
+        renderListings();
+      }).catch(() => {});
       return;
     }
     setSignedInUser(user);

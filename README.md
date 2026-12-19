@@ -48,3 +48,35 @@ Faqja statike mund të publikohet veçmas, por `server.js` është server Node.j
 
 - Regjistrimi me email aktualisht përdor kod demonstrues; nuk dërgohet email verifikimi.
 - Pagesat Paysera nuk punojnë derisa të vendosen kredencialet e projektit dhe URL-ja publike HTTPS.
+- Moderimi i kërkesave për verifikim biznesi dhe raportimeve të njoftimeve ose shitësve hapet në panelin e llogarisë së administratorit. Cakto adresat e administratorëve me variablën private `AUTOPJESA_ADMIN_EMAILS` (adresat ndahen me presje), p.sh. `admin@example.com`.
+- Bizneset e miratuara marrin shenjën publike “Biznes i verifikuar”. Kjo shenjë vlen për verifikimin e biznesit dhe nuk zëvendëson verifikimin e emailit.
+
+## Veçoritë e faqes
+
+- Pamja e përditësuar përfshihet në `modern.css` dhe `website.css`; sjellja plotësuese është në `website.js`. Fotot dhe videot që ngarkohen si njoftime mbeten në format katror 1:1.
+- Shitësit mund të publikojnë story me foto. Story-t shfaqen për 24 orë; biseda e nisur prej story-t mbetet te bisedat edhe pas skadimit. Ruajtja në backend funksionon vetëm kur faqja shërbehet nga `server.js`.
+- Paketa aktive e promovimit përcaktohet nga porositë e konfirmuara me pagesë. Kufijtë e story-ve janë 5 për llogaritë pa pagesë, 10 Highlights për Premium dhe pa kufi Highlights për Elite. Promovimi i një njoftimi aktivizohet nga administratori pas verifikimit manual të pagesës; nuk kryhet pagesë automatike nga ky panel.
+- Ditari privat i servisit (`servicebook.js`) ruan veturat, kilometrat dhe shënimet e servisit për llogarinë e kyçur. Vetura e zgjedhur mund të përdoret si filtër kërkimi.
+- Ndjekja e shitësit dhe njoftimet për ndryshimet e një njoftimi (`notifications.js`) ruhen në backend dhe shfaqen brenda faqes. Nuk dërgohen email ose njoftime push.
+- **Ruaj kërkimin** merr filtrat nga faqja. Blerësi mund të caktojë çmimet, qytetin dhe stokun. Te **Kërkimet e mia** mund të shikojë përputhjet, të ndryshojë kriteret, t'i ndalojë njoftimet ose ta fshijë kërkimin. Njoftimi dërgohet kur një pjesë përputhet për herë të parë ose rikthehet brenda kritereve.
+- **Historiku i çmimit** tregon deri në 365 çmime të regjistruara për postim. Te një pjesë pa stok ose te produktet e shitura në profil mund të kërkosh njoftim një herë kur pjesa të rikthehet në stok.
+- **Bëj ofertë** hap negocimin për një copë. Te **Ofertat e mia** secila palë mund të përgjigjet kur është radha e saj. Blerësi konfirmon porosinë me çmimin e pranuar, pa postë e montim. Oferta përdoret vetëm një herë.
+- **Statistikat e mia** numërojnë shikuesit, ruajtjet dhe vizitorët e profilit. Një llogari ose shfletues pa llogari numërohet vetëm një herë për pjesë ose profil. **Shitësi i muajit** rendit sipas porosive të përfunduara gjatë muajit, pastaj mesatares dhe numrit të vlerësimeve. Për porositë e vjetra pa datë përfundimi përdoret data e krijimit.
+- **Krahaso** llogarit totalin për një copë me mënyrën e marrjes dhe montimin që zgjedh për secilin shitës. Ky është krahasim i kostove; dorëzimi dhe montimi konfirmohen me shitësin.
+- `AUTOPJESA_ADMIN_EMAILS` kufizon moderimin te administratorët. Paneli mundëson shqyrtimin e raportimeve/verifikimeve dhe aktivizimin e promovimit 7, 14, 21 ose 30 ditë pasi administratori të ketë konfirmuar pagesën.
+- Këto shtesa ruajnë backend-in ekzistues Node.js. Ato nuk e kthejnë vetë shërbimin në një backend të përshtatshëm për Netlify; për hosting duhet përshtatur API-ja dhe databaza siç shpjegohet më sipër.
+
+## Funksionet e tregut
+
+Nis serverin me `node server.js` dhe hap adresën që ai shfaq. Për një port tjetër përdor p.sh. `PORT=8790 node server.js`. Hapja e HTML-së si skedar nuk lidh funksionet që kërkojnë llogari me serverin.
+
+- Te kamera në kërkim, fotografia krahasohet në shfletues me pamjet e katalogut. Renditja përdor formën, skajet dhe ngjyrat. Përputhjen teknike kontrolloje me kodin OEM dhe me shitësin.
+- Te **Kërkesat → Gjeje pjesën për mua** njoftohen shitësit e përputhur me stok. Shitësi zgjedh produktin dhe çmimin e ofertës. Pas zgjedhjes së ofertës, blerësi duhet ta konfirmojë porosinë.
+- Te **Llogaria → Rezervime dhe përputhje** shfaqen kërkesat dhe vendimet. Pas miratimit rezervohet një copë për 24 orë. Porosia e zbrit stokun dhe refuzimi nga shitësi e rikthen atë një herë.
+- Te **Llogaria → Dyqani im** cakto adresën publike, kufirin e stokut, kuponët dhe zbritjet sipas sasisë. Çmimi llogaritet në server sipas zbritjes më të madhe. Ofertat e pranuara përdorin çmimin e negociuar. Posta dhe montimi janë veçmas.
+- Importi lexon fletën e parë të XLSX ose CSV sipas shembullit të shkarkueshëm. Kufiri është 300 rreshta dhe 4 MB për skedar. Publikimi bëhet pas kontrollit të të dhënave.
+- Për pamjen 360° ngarko 4–16 foto katrore të numërtuara në rend këndor. Bisedat mbështesin foto, video deri në 15 sekonda dhe audio. Skedarët e bisedave ruhen në dosjen private të serverit.
+- Njoftimet Web Push aktivizohen nga zilja për secilën pajisje. Për përdorim publik kërkohet HTTPS dhe shërbimi i faqes, API-së dhe punëtorit `sw.js` në të njëjtën origjinë. Vendos `PUSH_CONTACT` me adresën e kontaktit të administratorit në formatin `mailto:`. Dalja nga llogaria çaktivizon abonimin e atij sesioni.
+- Ruaje dosjen private `data/` në hapësirë të qëndrueshme me kopje rezervë. Përfshin skedarët e përdoruesve, sesionet dhe çelësin privat të njoftimeve. Mos e publiko si përmbajtje statike. Ky version përdor një proces Node dhe skedarë JSON.
+
+Ekzekuto `node --test market.test.js` për provën me tri llogari të përkohshme. Testi përdor dosje të izoluar dhe simulon dërgimin Web Push.

@@ -36,7 +36,17 @@
       return (Array.isArray(rows) ? rows : []).filter(row => row.sellerEmail === user.email && row.status === 'active' && row.paymentMethod === 'card' && row.serverOrderId && row.paymentReference);
     } catch { return []; }
   };
-  const invoiceNumber = row => row.invoiceNumber || `AP-PROMO-${String(row.paymentReference).replace(/[^a-z\d]/gi, '').slice(-12).toUpperCase()}`;
+  const invoiceNumber = row => {
+    const date = new Date(row.activatedAt || row.created);
+    const number = window.nextInvoiceNumber(date, row.invoiceNumber);
+    if (number !== row.invoiceNumber) {
+      row.invoiceNumber = number;
+      const all = JSON.parse(localStorage.getItem(key) || '[]');
+      const index = all.findIndex(item => item.serverOrderId === row.serverOrderId);
+      if (index >= 0) { all[index].invoiceNumber = number; localStorage.setItem(key, JSON.stringify(all)); }
+    }
+    return number;
+  };
   const render = () => {
     const rows = paidPackages();
     list.innerHTML = rows.length ? rows.slice().sort((a,b) => Number(b.activatedAt||0)-Number(a.activatedAt||0)).map((row,index) => {

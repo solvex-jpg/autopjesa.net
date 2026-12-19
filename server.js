@@ -1160,13 +1160,13 @@ async function handleApi(request, response, url) {
   return json(response, 404, { error: 'not_found' });
 }
 
-const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 function serveStatic(request, response, url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname); }
   catch { response.writeHead(400); return response.end('Bad request'); }
   if (/^\/dyqani\/[a-z0-9-]{2,60}\/?$/.test(pathname)) pathname = '/index.html';
-  const publicFiles = new Set(['/sw.js', '/manifest.webmanifest', '/index.html', '/app.js', '/auth-backend.js', '/style.css', '/modern.css', '/website.css', '/website.js', '/stories.js', '/servicebook.js', '/notifications.js', '/seller-alerts.js', '/language.js', '/payment-ui.js', '/promotion-invoices.js', '/order-tracking.js', '/wanted-board.js', '/trust-safety.js']);
+  const publicFiles = new Set(['/logo-autopjese.png', '/parts-scroll.svg', '/sw.js', '/manifest.webmanifest', '/index.html', '/app.js', '/auth-backend.js', '/style.css', '/modern.css', '/website.css', '/website.js', '/stories.js', '/servicebook.js', '/notifications.js', '/seller-alerts.js', '/language.js', '/payment-ui.js', '/promotion-invoices.js', '/order-tracking.js', '/wanted-board.js', '/trust-safety.js']);
   for (const feature of marketplaceRoutes.keys()) {
     publicFiles.add('/' + feature + '.js');
     publicFiles.add('/' + feature + '.css');

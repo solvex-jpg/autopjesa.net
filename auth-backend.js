@@ -77,7 +77,8 @@
     syncAccountData(user).catch(() => {});
     closeModals();
     toast('U lidhe me sukses. Llogaria ruhet në server.');
-    if (!user.location) openLocationSetup(); else continueAfterLocation();
+    if (['#shporta','#financat'].includes(location.hash)) openLinkedPage();
+    else if (!user.location) openLocationSetup(); else continueAfterLocation();
   };
 
   // The existing verification screen remains in use. Once its code is entered,
@@ -169,6 +170,22 @@
   };
 
   document.getElementById('account-menu-logout').addEventListener('click', () => { request('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {}); }, true);
+  // Resolve shared links only after checking the server session.
+  function openLinkedPage() {
+    const hash = location.hash;
+    if (hash === '#kycje' || hash === '#regjistrim') {
+      history.replaceState(null, '', location.pathname + location.search + '#kryefaqja');
+      if (!currentUser()) openAuth(hash === '#kycje' ? 'login' : 'register');
+      else document.getElementById('account-button').click();
+    } else if (hash === '#shporta' || hash === '#financat') {
+      if (!currentUser()) openAuth('login');
+      else if (hash === '#shporta') openCustomerOrders();
+      else openFinancePage();
+    }
+  }
+  window.addEventListener('hashchange', () => {
+    if (['#kycje','#regjistrim'].includes(location.hash)) openLinkedPage();
+  });
   request('/api/auth/me').then(({ user }) => {
     if (!user) {
       if (currentEmail) { currentEmail = ''; sessionStorage.removeItem('autopjese-session'); renderAccount(); }
@@ -183,5 +200,5 @@
     touchDevice(user);
     renderAccount();
     syncAccountData(user).catch(() => {});
-  }).catch(() => {});
+  }).catch(() => {}).finally(openLinkedPage);
 })();

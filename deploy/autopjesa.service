@@ -1,0 +1,23 @@
+[Unit]
+Description=AUTOPJESA.NET
+After=network.target
+
+[Service]
+User=autopjesa
+Group=autopjesa
+WorkingDirectory=/opt/autopjesa/current
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=8797
+EnvironmentFile=-/etc/autopjesa.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=autopjesa
+ReadWritePaths=/var/lib/autopjesa
+
+[Install]
+WantedBy=multi-user.target

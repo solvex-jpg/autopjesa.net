@@ -6,6 +6,23 @@
     if(!res.ok||!data)throw Error(data?.message||'Shërbimi kërkon lidhje me serverin AUTOPJESA.');
     return data;
   };
+  window.messageReportButton=(source,threadId,messageId)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='message-report';
+    button.textContent=tr('Raporto','Report');
+    button.onclick=async()=>{
+      if(!confirm(tr('T’i dërgohen administratës teksti i këtij mesazhi, koha dhe emrat e përdoruesve? Pjesa tjetër e bisedës dhe skedarët nuk dërgohen.',
+        'Share this message text, time and usernames with administrators? Other messages and files stay private.')))return;
+      button.disabled=true;
+      try{
+        await request('/report-message',{source,threadId,messageId});
+        button.textContent=tr('U raportua','Reported');
+        toast(tr('Raportimi u dërgua.','Report sent.'));
+      }catch(e){button.disabled=false;toast(e.message)}
+    };
+    return button;
+  };
   const trust=window.trustSummary=t=>[t.sales+' shitje të përfunduara',t.refused+' të refuzuara',t.count?t.stars.toFixed(1)+' ★ ('+t.count+')':'Pa vlerësime produktesh'].join(' · ');
   const inputPhoto='<input type="file" name="photo" accept="image/jpeg,image/png,image/webp">';
   async function photo(file,square){
@@ -185,7 +202,12 @@
     function adminPanel(a){
       const section=(title,html)=>'<details><summary>'+title+'</summary>'+(html||'<p>Pa të dhëna.</p>')+'</details>';
       return '<b>'+a.users.length+' llogari · '+a.listings.length+' produkte · '+a.orders+' porosi</b>'+
-      section('Përdorues dhe biznese',a.users.map(x=>'<article>@'+safe(x.username)+' · '+(x.type==='business'?'Biznes':'Privat')+btn('account',x.id,x.blocked?'Zhblloko':'Blloko')+'</article>').join(''))+
+      section('Përdorues dhe biznese',a.users.map(x=>'<article>@'+safe(x.username)+' · '+(x.type==='business'?'Biznes':'Privat')+'<span>'+safe(x.email)+'</span>'+btn('account',x.id,x.blocked?'Zhblloko':'Blloko')+'</article>').join(''))+
+      section('Mesazhe të raportuara ('+(a.messageReports||[]).filter(x=>!x.closed).length+' të hapura)',(a.messageReports||[]).map(x=>
+        '<article><strong>@'+safe(x.sender||'—')+' → @'+safe(x.reporter||'—')+'</strong><small>'+
+        (x.source==='story'?'Story':'Chat')+' · '+new Date(x.sentAt).toLocaleString('sq-XK')+' · '+(x.closed?'Mbyllur':'Hapur')+
+        '</small><p>'+safe(x.text)+'</p>'+(x.attachment?'<small>Skedari nuk është ndarë.</small>':'')+
+        btn('messageReport',x.id,x.closed?'Rihap':'Mbyll raportimin')+'</article>').join(''))+
       section('Postimet',a.listings.map(x=>'<article>'+safe(x.title)+btn('listing',x.id,x.hidden?'Shfaq':'Fshih')+'</article>').join(''))+
       section('Komente',a.comments.map(x=>'<article>'+safe(x.text)+img(x.photo)+btn('comment',x.id,x.hidden?'Shfaq':'Fshih')+'</article>').join(''))+
       section('Reklama',a.ads.map(x=>'<article>'+safe(x.title)+' · '+safe(x.plan)+img(x.photo)+btn('ad',x.id,x.approved?'Pezullo':'Mirato')+'</article>').join(''))+

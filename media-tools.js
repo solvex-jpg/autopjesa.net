@@ -223,6 +223,7 @@
         row.append(media);
       }
       row.insertAdjacentHTML('beforeend','<p>'+safe(m.text)+'</p><small>'+new Date(m.created).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</small>');
+      if(m.senderEmail!==currentUser()?.email&&window.messageReportButton)row.append(window.messageReportButton('chat',thread.id,m.id));
       box.append(row);
     }
     if(messages.length)box.scrollTop=box.scrollHeight;

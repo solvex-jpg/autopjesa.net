@@ -94,6 +94,13 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const {thread}=await call('Buyer','media-tools/message',{context:listingId,sellerEmail:listing.email,text:'Përshëndetje'});
   await call('Other','media-tools/messages?id='+thread.id,undefined,404);
   assert.equal((await call('Shop','media-tools/messages?id='+thread.id)).messages[0].text,'Përshëndetje');
+  const incoming=(await call('Shop','media-tools/messages?id='+thread.id)).messages[0];
+  const flag={source:'chat',threadId:thread.id,messageId:incoming.id,text:'forged'};
+  await call('Guest','club/report-message',flag,401);
+  await call('Other','club/report-message',flag,403);
+  await call('Buyer','club/report-message',flag,404);
+  await call('Shop','club/report-message',flag);
+  await call('Shop','club/report-message',flag);
   const rows=importer.records(importer.csv(importer.template(false)));
   const payload={rows,batch:'batch-1234'};
   assert.equal((await call('Shop','seller-tools/import',payload,201)).items.length,1);
@@ -232,6 +239,13 @@ test('Marketplace integration in an isolated data directory',async t=>{
   try{
     process.env.AUTOPJESA_ADMIN_IDS=business.user.id;
     const panel=await call('Business','club/admin');
+    assert.equal(panel.users.some(u=>u.email==='garage@example.test'),true);
+    assert.equal(panel.users.some(u=>'passwordHash' in u || 'passwordSalt' in u || 'password' in u),false);
+    assert.equal(panel.messageReports.length,1);
+    assert.equal(panel.messageReports[0].text,'Përshëndetje');
+    assert.equal(JSON.stringify(panel.messageReports).includes('Faleminderit!'),false);
+    await call('Business','club/admin',{kind:'messageReport',id:panel.messageReports[0].id});
+    assert.equal((await call('Business','club/admin')).messageReports[0].closed,true);
     await call('Business','club/admin',{kind:'ad',id:panel.ads[0].id});
     assert.equal((await call('Guest','club/ads')).ads.length,0);
     await call('Business','club/admin',{kind:'comment',id:panel.comments[0].id});
@@ -299,4 +313,16 @@ test('Customer report separates paid plans, promotions, expired, test and pendin
   assert.deepEqual(rows.map(r=>r.active),[0,0,1,0]);
   assert.equal(rows[1].expired&&rows[1].pending,true);
   assert.equal(rows[2].promoted,1);
+});
+
+test('Story moderation requires a received message in the specified conversation',()=>{
+  const {handle}=require('./club-api');
+  const state={listings:[],storyConversations:[{id:'a',buyerEmail:'a',sellerEmail:'b'}],
+    storyMessages:[{id:'1',conversationId:'a',senderEmail:'a',text:'one'},{id:'2',conversationId:'b',senderEmail:'a',text:'two'}]};
+  const flag=messageId=>handle({state,email:'b',url:{pathname:'/api/club/report-message'},request:{method:'POST'},
+    body:{source:'story',threadId:'a',messageId},json:(_,status)=>status,writeAppState(){},
+    readAccounts:()=>['a','b'].map(id=>({id,email:id}))});
+  assert.equal(flag('2'),404);
+  assert.equal(flag('1'),200);
+  assert.deepEqual(state.club.messageReports.map(x=>x.text),['one']);
 });

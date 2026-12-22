@@ -354,6 +354,7 @@
       const time = document.createElement('small');
       time.textContent = new Date(message.created).toLocaleString('sq-XK');
       bubble.append(text,time);
+      if(!message.own&&window.messageReportButton)bubble.append(window.messageReportButton('story',id,message.id));
       chatList.append(bubble);
     }
     if (nearBottom || previous !== chatList.lastElementChild?.dataset.messageId) chatList.scrollTop = chatList.scrollHeight;

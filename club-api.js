@@ -84,10 +84,29 @@ function handle(ctx){
     if(!get)return fail('Vetëm për lexim.',405);
     return send(200,customerReport(users,state,readOrders(),now));
   }
+  if(path==='/report-message' && request.method==='POST'){
+    const {source,threadId,messageId}=body;
+    if(!['story','chat'].includes(source)||!threadId||!messageId)return fail('Të dhëna të pasakta.');
+    const story=source==='story';
+    const thread=(story?state.storyConversations:state.mediaThreads)?.find(t=>t.id===threadId);
+    if(!thread||![thread.buyerEmail,thread.sellerEmail].includes(email))return fail('Pa qasje.',403);
+    const message=(story?state.storyMessages:thread.messages)?.find(m=>m.id===messageId&&(!story||m.conversationId===thread.id));
+    const sender=byEmail(email===thread.buyerEmail?thread.sellerEmail:thread.buyerEmail);
+    if(!sender||sender.id===me.id||message?.senderEmail!==sender.email)return fail('Mesazhi nuk u gjet.',404);
+    const flags=shop.messageReports ||= [];
+    if(flags.some(f=>f.messageId===messageId&&f.source===source&&f.reporter===me.id))return send(200,{ok:true});
+    if(flags.filter(f=>f.reporter===me.id&&f.created>now-3600000).length>=30)return fail('Provo përsëri më vonë.',429);
+    flags.push({id:randomUUID(),source,messageId,reporter:me.id,sender:sender.id,created:now,
+      sentAt:message.created,text:message.text||'',attachment:!!message.kind,closed:false});
+    return save();
+  }
   if(path==='/admin'){
-    if(!admin)return fail('Pa qasje.',403);
+    if(!admin||me.blocked)return fail('Pa qasje.',403);
     if(get)return send(200,{
-      users:users.map(u=>({id:u.id,username:u.username,type:u.accountType,blocked:!!u.blocked})),
+      users:users.map(u=>({id:u.id,username:u.username,email:u.email,type:u.accountType,blocked:!!u.blocked})),
+      messageReports:(shop.messageReports||[]).map(f=>({id:f.id,source:f.source,
+        sender:user(f.sender)?.username,reporter:user(f.reporter)?.username,sentAt:f.sentAt,
+        text:f.text,attachment:f.attachment,closed:f.closed})).reverse(),
       listings:state.listings.map(x=>({id:x.id,title:x.title,hidden:!!x.adminHidden})),
       payments:readOrders().map(({reference,amountCents,status,plan})=>({reference,amountCents,status,plan})),
       ads:shop.banners,cases:shop.cases,orders:orders.length,reports:state.listingReports.length,
@@ -102,10 +121,10 @@ function handle(ctx){
       if(target.blocked)ctx.logoutAll(target.email);
       return send(200,{ok:true});
     }
-    const entry=({listing:state.listings,ad:shop.banners,comment:reviews,cases:shop.cases})[kind];
+    const entry=({messageReport:shop.messageReports,listing:state.listings,ad:shop.banners,comment:reviews,cases:shop.cases})[kind];
     const row=Array.isArray(entry)&&entry.find(x=>x.id===id);
     if(!row)return fail('Nuk u gjet.',404);
-    if(kind==='cases')row.closed=!row.closed;
+    if(kind==='cases'||kind==='messageReport')row.closed=!row.closed;
     else if(kind==='ad')row.approved=!row.approved;
     else if(kind==='listing')row.adminHidden=!row.adminHidden;
     else row.hidden=!row.hidden;

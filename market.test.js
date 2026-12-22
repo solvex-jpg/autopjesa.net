@@ -6,7 +6,7 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'autopjesa-test-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   fs.mkdirSync(path.join(root,'assets'));
-  for(const name of [...fs.readdirSync(__dirname).filter(x=>x.endsWith('-api.js')),'server.js','index.html','assets/seller-import.js','assets/content-policy.js','assets/listing-search.js']){
+  for(const name of [...fs.readdirSync(__dirname).filter(x=>x.endsWith('-api.js')),'server.js','index.html','assets/seller-import.js','assets/content-policy.js','assets/listing-search.js','assets/vehicle-options.js']){
     fs.copyFileSync(path.join(__dirname,name),path.join(root,name));
   }
   const original=http.Server.prototype.listen;
@@ -333,9 +333,16 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   const catalogue=vm.runInNewContext('('+read('app.js').split('const vehicleModels=')[1].split(';')[0]+')');
   const scope={window:{},matchMedia:()=>({matches:true})};
   vm.runInNewContext(read('assets/vehicle-art.js'),scope);
+  scope.window.vehicleOptions=require('./assets/vehicle-options');
   const layout=scope.window.vehicleLayout, sprites=new Map();
   for(const [make,models] of Object.entries(catalogue))for(const model of models){
-    for(const y of [1997,2007,2010,2014,2020,2025]){
+    const variants=scope.window.vehicleOptions.choices(make,model);
+    assert.ok(variants.length,make+' '+model);
+    for(const variant of variants){
+      assert.equal(layout(make,variant).key,make+' '+variant);
+      assert.ok(scope.window.vehicleOptions.matches(make,variant,{model:variant}));
+    }
+    for(const y of [1979,1989,1997,2001,2007,2010,2014,2020,2025]){
       const car=layout(make,model,y);
       assert.equal(car.key,make+' '+model);
       if(car.label==='model'){
@@ -369,7 +376,7 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   vm.runInNewContext(app.slice(app.indexOf('function normalize(s='),app.indexOf('const businessPromotionStorage')),scope);
   for(let n=1;n<=8;n++){
     scope.vehicleFilter={make:'Volkswagen',model:'Golf '+n};
-    assert.ok(catalogue.Volkswagen.includes(scope.vehicleFilter.model));
+    assert.ok(scope.window.vehicleOptions.choices("Volkswagen","Golf").includes(scope.vehicleFilter.model));
     for(let m=1;m<=8;m++)assert.equal(scope.compatibleWithVehicle({make:'VW',model:'Golf '+m}),m===n);
     assert.equal(scope.compatibleWithVehicle({make:'VW',model:'Golf 1.9 TDI'}),false);
   }
@@ -377,4 +384,17 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   assert.equal(layout('Audi','A4 Avant').type,'w');
   assert.equal(layout('Toyota','Unknown').index,undefined);
   assert.equal(layout('Peugeot','2008').type,'u');
+});
+
+test('Generation, version and engine are independent search terms',()=>{
+  const {matches,years}=require('./assets/vehicle-options');
+  const golf={model:'Golf 7 · GTI · ⚙ 2.0 TSI · 2016'};
+  for(const query of ['Golf','Golf 7','Golf 7 · GTI','Golf · ⚙ 2.0 TSI','Golf 7 · GTI · ⚙ 2.0 TSI']){
+    assert.ok(matches('Volkswagen',query,golf),query);
+  }
+  for(const query of ['Golf 6','Golf 7 · GTD','Golf 7 · ⚙ 2.0 TDI'])assert.equal(matches('Volkswagen',query,golf),false);
+  assert.ok(matches('Volkswagen','Golf 7',{model:'Golf VII'}));
+  assert.ok(matches('Mercedes-Benz','E-Class W212',{model:'E-Class W212, 2013'}));
+  assert.equal(matches('Volkswagen','Passat B5',{model:'Passat B5.5'}),false);
+  assert.deepEqual(years('2008 2 · 2021'),[2021]);
 });

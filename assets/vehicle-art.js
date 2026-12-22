@@ -282,7 +282,8 @@
     return sheets.get(id);
   }
   function studio(make,model,year){
-    const identified=identify(make,model);
+    const branch=window.vehicleOptions?.parse(make,model);
+    const identified=identify(make,branch?.base||model);
     let key=identified.make+' '+identified.model;
     const productionYear=Number(year)||0;
     let type=identified.type;
@@ -307,8 +308,21 @@
       if(key==='Mercedes-Benz C-Class'&&y<2014)index=42;
       if(key==='Audi A4'&&y<2016)index=43;
     }
+    const bodyKey=key;
+    if(branch?.code&&branch.base!=='Golf'){
+      const series={
+        'Mercedes-Benz E-Class':{W211:20,W212:21,W213:22,W214:23},
+        'Mercedes-Benz C-Class':{W204:42,W205:3},
+        'Volkswagen Passat':{B7:39,B8:5},
+        'BMW Seria 3':{E90:40,G20:2},
+        'BMW Seria 5':{F10:41,G30:8},
+        'Audi A4':{B8:43,B9:1}
+      };
+      if(series[key])index=series[key][branch.code];
+      key+=' '+branch.code;
+    }
     if(!identified.known||wagon||type!==identified.type)index=undefined;
-    const shape=index===undefined?diagramGeometry(key,type,productionYear):null;
+    const shape=index===undefined?diagramGeometry(bodyKey,type,productionYear):null;
     const [top,bottom,front,rear,axle,r,hx,hy,tx,ty,mx,my]=shape?.pose||poses[index];
     const [bonnet,glass,roof,tail]=shape?.upper||upper[index];
     const scale=Math.min(2.1,692/(bottom-top));

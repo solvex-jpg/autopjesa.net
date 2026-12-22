@@ -217,6 +217,7 @@
     const model=modelOption?.value || vehicle.model;
     if(!modelOption) modelSelect.add(new Option(model,model));
     modelSelect.disabled=false;modelSelect.value=model;
+    window.restoreVehicleFields?.(make,model);
     const year=String(vehicle.year);
     if(!Array.from(yearSelect.options).some(option=>option.value===year)) yearSelect.add(new Option(year,year));
     yearSelect.value=year;

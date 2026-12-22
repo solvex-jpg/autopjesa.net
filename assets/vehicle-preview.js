@@ -38,6 +38,7 @@
     after.after(box);
     return box;
   }
+  const details=window.vehicleFields('seller',model.closest('label'),update);
   const seller=mount(yearField);
   const years=/\b(?:18|19|20)\d{2}\b/g;
   function render(box,brand='',name='',y=''){
@@ -68,6 +69,7 @@
     models(findMake(brand)?.[1]||[]);
     const service=category.value==='Pajisje servisi';
     yearField.hidden=service;
+    details.sync(findMake(brand)?.[0]||brand,service?'':name);
     // Numbers such as Peugeot 2008 are model names, not fitment years.
     const exactModel=findMake(brand)?.[1].find(m=>normalize(name)===normalize(m));
     const numberedModel=findMake(brand)?.[1].find(m=>/^\d{4}$/.test(m)&&name.startsWith(m+' '));
@@ -77,7 +79,7 @@
     if(dates.length)year.value=dates.length===1?dates[0]:'';
     if(!name)year.value='';
     if(service||!name||!brand)return render(seller);
-    render(seller,brand,exactModel||numberedModel||name.replace(years,'').replace(/[,·– -]+$/,'').trim(),year.value);
+    render(seller,brand,details.selected(exactModel||numberedModel||name.replace(years,'').replace(/[,·– -]+$/,'').trim()),year.value);
   }
   make.addEventListener('input',()=>{
     if(normalize(oldMake)!==normalize(make.value)){model.value='';year.value=''}
@@ -89,10 +91,19 @@
   window.restoreSellerVehicle=item=>{
     year.value=item.vehicleYear||'';
     if(year.value&&model.value.endsWith(' · '+year.value))model.value=model.value.slice(0,-7);
+    const brand=findMake(make.value)?.[0]||make.value;
+    const full=model.value;
+    const data=window.vehicleOptions.parse(brand,full);
+    if(window.vehicleOptions.choices(brand,data.base).length)model.value=data.base;
     update();
+    if(model.value!==full){
+      details.restore(brand,full);
+      render(seller,brand,full,year.value);
+    }
   };
   window.sellerFitment=()=>{
-    const name=model.value.trim();
+    update();
+    const name=details.selected(model.value.trim());
     return !year.disabled&&year.value&&name?name+' · '+year.value:name;
   };
 

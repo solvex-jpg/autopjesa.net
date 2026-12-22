@@ -62,7 +62,7 @@
     return {
       query:document.getElementById('search-input').value.trim(),
       category:activeFilter === 'Të gjitha' ? '' : activeFilter, condition:conditionFilter,
-      make:document.getElementById('vehicle-make').value, model:document.getElementById('vehicle-model').value,
+      make:document.getElementById('vehicle-make').value, model:window.selectedVehicleModel(),
       year:document.getElementById('vehicle-year').value,
       minPrice:range[0], maxPrice:range[1], stock:stockFilter === 'empty' ? 'empty' : 'available'
     };
@@ -107,7 +107,7 @@
     for (const [key,value] of Object.entries(filters)) fields[key].value = value ?? '';
     function models() {
       const items = vehicleModels[fields.make.value] || [];
-      form.querySelector('datalist').replaceChildren(...items.map(model => new Option(model,model)));
+      form.querySelector('datalist').replaceChildren(...items.flatMap(model=>[model,...window.vehicleOptions.choices(fields.make.value,model)]).map(model => new Option(model,model)));
     }
     models();
     fields.make.onchange = () => { fields.model.value = ''; models(); };

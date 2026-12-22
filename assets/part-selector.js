@@ -601,7 +601,7 @@
   }
   // The finder, the saved garage vehicle and the diagram share the applied filter.
   function useFinder(){
-    const make=id('vehicle-make').value,model=id('vehicle-model').value,year=id('vehicle-year').value;
+    const make=id('vehicle-make').value,model=window.selectedVehicleModel(),year=id('vehicle-year').value;
     if(make===vehicleFilter?.make&&model===vehicleFilter?.model&&year===vehicleFilter?.year)return;
     if(!vehicleFilter&&(!make||!model))return;
     vehicleFilter=make&&model?{make,model,year}:null;

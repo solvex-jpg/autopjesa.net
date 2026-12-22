@@ -1,5 +1,6 @@
 'use strict';
 
+const vehicleOptions = require('./assets/vehicle-options');
 const listingSearch = require('./assets/listing-search');
 const { randomUUID } = require('node:crypto');
 
@@ -41,10 +42,9 @@ function matches(item, filter) {
   const make = compact(item.make), wanted = compact(filter.make);
   const aliases = { volkswagen: ['volkswagen','vw'], mercedesbenz: ['mercedesbenz','mercedes'] };
   if (wanted && make !== 'tedryshme' && !(aliases[wanted] || [wanted]).some(value => make.includes(value))) return false;
-  const fitment = [item.model, item.title].join(' ');
-  if (filter.model && !compact(fitment).includes(compact(filter.model))) return false;
+  if (filter.model && !vehicleOptions.matches(filter.make,filter.model,item)) return false;
   if (filter.year) {
-    const years = (String(item.model || '').match(/(?:19|20)\d{2}/g) || []).map(Number);
+    const years = vehicleOptions.years(item.model);
     if (years.length && (Number(filter.year) < Math.min(...years) || Number(filter.year) > Math.max(...years))) return false;
   }
   return listingSearch(filter.query)(item);

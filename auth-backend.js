@@ -4,7 +4,9 @@
   const request = async (path, options = {}) => {
     const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'content-type': 'application/json', ...(options.headers || {}) } }).catch(() => { throw new Error('Nuk u lidhëm me serverin. Kontrollo internetin dhe provo përsëri.'); });
     const result = await response.json().catch(() => null);
-    if (!result || typeof result !== 'object' || (response.ok && ['/api/auth/register','/api/auth/login'].includes(path) && !result.user?.email)) {
+    const challenge = response.status === 202 && result?.verificationRequired === true &&
+      ['/api/auth/login','/api/auth/2fa'].includes(path) && /^[a-f0-9]{64}$/.test(result.challengeId);
+    if (!result || typeof result !== 'object' || (response.ok && ['/api/auth/register','/api/auth/login','/api/auth/2fa'].includes(path) && !result.user?.email && !challenge)) {
       throw new Error('Serveri i llogarive nuk u përgjigj. Provo përsëri.');
     }
     if (!response.ok) throw Object.assign(new Error(result.message || 'Lidhja me serverin dështoi.'), { status: response.status, code: result.error });
@@ -91,8 +93,112 @@
     else if (!user.location) openLocationSetup(); else continueAfterLocation();
   };
 
-  // The existing verification screen remains in use. Once its code is entered,
-  // the account itself is created by the server and survives browser changes.
+  const byId = id => document.getElementById(id);
+  const dialog = byId('factor-dialog'), factorForm = byId('factor-form');
+  const pin = byId('factor-code'), passwordInput = byId('factor-password');
+  const factorSubmit = byId('factor-submit'), resend = byId('factor-resend'), cancel = byId('factor-cancel');
+  let flow, resendTimer;
+  function updateResend() {
+    if (!flow) return;
+    const remaining = Math.max(0, Math.ceil((flow.retryAt - Date.now())/1000));
+    resend.disabled = flow.busy || remaining > 0;
+    resend.textContent = remaining ? 'Dërgo kod të ri (' + remaining + 's)' : 'Dërgo kod të ri';
+    if (!remaining) clearInterval(resendTimer);
+  }
+  function codeStep(result) {
+    flow.challengeId = result.challengeId;
+    flow.retryAt = Date.now() + 1000 * result.retryAfter;
+    passwordInput.value = pin.value = '';
+    passwordInput.disabled = byId('factor-password-label').hidden = true;
+    pin.disabled = byId('factor-code-label').hidden = resend.hidden = false;
+    byId('factor-note').textContent = 'Kontrollo emailin dhe dosjen Spam. Kodi vlen 5 minuta. E dërguam te';
+    factorSubmit.textContent = flow.login ? 'Verifiko dhe hyr' : 'Konfirmo ndryshimin';
+    clearInterval(resendTimer);
+    updateResend();
+    resendTimer = setInterval(updateResend,1000);
+    pin.focus();
+  }
+  function openFactor(email, challenge, enabled) {
+    const login = !!challenge;
+    flow = { login, email, enabled, busy:false };
+    factorForm.reset();
+    byId('factor-error').textContent = '';
+    byId('factor-address').textContent = email;
+    byId('factor-heading').textContent = login ? 'Verifiko hyrjen' : enabled ? 'Aktivizo verifikimin me dy hapa' : 'Çaktivizo verifikimin me dy hapa';
+    if (login) {
+      closeModals();
+      codeStep(challenge);
+    } else {
+      passwordInput.disabled = byId('factor-password-label').hidden = false;
+      pin.disabled = byId('factor-code-label').hidden = resend.hidden = true;
+      byId('factor-note').textContent = 'Pas konfirmimit do të dalësh nga pajisjet e tjera. Shkruaj fjalëkalimin për të marrë kodin te';
+      factorSubmit.textContent = 'Dërgo kodin';
+    }
+    dialog.showModal();
+    (login ? pin : passwordInput).focus();
+  }
+  function closeFactor(back) {
+    const login = flow?.login;
+    clearInterval(resendTimer);
+    factorForm.reset();
+    flow = null;
+    dialog.close();
+    if (back && login) openAuth('login',pendingPublish);
+  }
+  cancel.addEventListener('click', () => closeFactor(true));
+  dialog.addEventListener('cancel', event => { event.preventDefault(); if (!flow?.busy) closeFactor(true); });
+  byId('two-factor-toggle').addEventListener('click', () => {
+    const user = currentUser();
+    if (user) openFactor(user.email, null, !user.twoFactor);
+  });
+
+  async function sendFactor(again) {
+    if (!flow || flow.busy) return;
+    const {login,email,enabled,challengeId} = flow;
+    const values = login ? {email} : {email,enabled};
+    if (!challengeId) values.password = passwordInput.value;
+    else Object.assign(values,{challengeId},again ? {resend:true} : {code:pin.value.trim()});
+    const error = byId('factor-error');
+    error.textContent = '';
+    flow.busy = factorSubmit.disabled = resend.disabled = cancel.disabled = true;
+    try {
+      const result = await request(login ? '/api/auth/login' : '/api/auth/2fa', {method:'POST',body:body(values)});
+      if (result.verificationRequired) {
+        codeStep(result);
+        return;
+      }
+      if (result.user?.email !== email) throw new Error('Llogaria ndryshoi. Hyr përsëri.');
+      closeFactor(false);
+      if (login) {
+        byId('auth-form').reset();
+        finishLogin(result.user);
+      } else {
+        clearTimeout(profileSyncTimer);
+        if (Array.isArray(result.user.devices)) {
+          result.user.devices = result.user.devices.filter(device=>device?.id)
+            .map(device=>({...device,active:device.id === browserDeviceId}));
+        }
+        setSignedInUser(result.user);
+        touchDevice(result.user);
+        renderDeviceSettings(result.user);
+        toast(enabled ? 'Verifikimi me dy hapa u aktivizua.' : 'Verifikimi me dy hapa u çaktivizua.');
+      }
+    } catch (reason) {
+      error.textContent = reason.message;
+      if (challengeId) { pin.value=''; pin.focus(); }
+      else { passwordInput.value=''; passwordInput.focus(); }
+    } finally {
+      factorSubmit.disabled = cancel.disabled = false;
+      if (flow) {
+        flow.busy = false;
+        if (flow.challengeId) updateResend();
+      }
+    }
+  }
+  factorForm.addEventListener('submit', event => { event.preventDefault(); sendFactor(false); });
+  resend.addEventListener('click', () => sendFactor(true));
+
+  // Registration has a separate demo flow. Login never reads its local code.
   document.getElementById('auth-form').addEventListener('submit', async event => {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -113,18 +219,11 @@
         document.getElementById('verification-code').focus();
         return;
       }
-      const { user } = await request('/api/auth/login', { method: 'POST', body: body({ email, password }) });
-      if (user.twoFactor) {
-        pendingLoginEmail = email;
-        issueDemoVerificationCode();
-        document.getElementById('verification-copy').textContent = `Fut kodin demonstrues për të përfunduar hyrjen në ${email}.`;
-        event.currentTarget.hidden = true;
-        document.getElementById('verification-step').hidden = false;
-        document.getElementById('auth-privacy-note').hidden = true;
-        document.getElementById('verification-code').focus();
-        return;
-      }
-      finishLogin(user);
+      const result = await request('/api/auth/login', {method:'POST',body:body({email,password})});
+      byId('auth-password').value = '';
+      if (result.verificationRequired) return openFactor(email,result);
+      byId('auth-form').reset();
+      finishLogin(result.user);
     } catch (error) { document.getElementById('auth-error').textContent = error.message || 'Hyrja nuk u krye.'; }
     finally { submit.disabled = false; }
   }, true);
@@ -134,32 +233,24 @@
     event.stopImmediatePropagation();
     const error = document.getElementById('verification-error'), submit = event.currentTarget.querySelector('button[type="submit"]'), entered = String(new FormData(event.currentTarget).get('verificationCode') || '').trim();
     error.textContent = '';
-    if (!pendingRegistration && !pendingLoginEmail) { error.textContent = 'Sesioni skadoi. Kthehu te të dhënat dhe provo përsëri.'; return; }
+    if (!pendingRegistration) { error.textContent = 'Sesioni skadoi. Kthehu te të dhënat dhe provo përsëri.'; return; }
     if (Date.now() > verificationExpiresAt) { error.textContent = 'Kodi skadoi. Kërko një kod të ri.'; return; }
     if (verificationAttempts >= 5) { error.textContent = 'U tejkalua numri i provave. Kërko një kod të ri.'; return; }
     if (entered !== verificationCode) { verificationAttempts++; error.textContent = `Kodi nuk është i saktë. Prova ${verificationAttempts}/5.`; return; }
     submit.disabled = true;
     try {
-      if (pendingLoginEmail) {
-        const user = (await request('/api/auth/me')).user;
-        if (user?.email !== pendingLoginEmail) throw new Error('Sesioni skadoi. Hyr përsëri.');
-        pendingLoginEmail = '';
-        if (!user) throw new Error('Llogaria nuk u gjet. Provo të hysh përsëri.');
-        finishLogin(user);
-      } else {
-        const data = pendingRegistration;
-        const result = await request('/api/auth/register', { method: 'POST', body: body({ invite: sessionStorage.getItem('ap-invite'), name: data.name, email: data.email, phone: data.phone, password: data.password, accountType: data.type, businessName: data.businessName }) });
-        pendingRegistration = null;
-        sessionStorage.removeItem('ap-invite');
-        setSignedInUser(result.user);
-        syncAccountData(result.user).catch(() => {});
-        closeModals();
-        toast('Llogaria u krijua dhe u ruajt në server.');
-        openLocationSetup();
-      }
+      const data = pendingRegistration;
+      const result = await request('/api/auth/register', { method: 'POST', body: body({ invite: sessionStorage.getItem('ap-invite'), name: data.name, email: data.email, phone: data.phone, password: data.password, accountType: data.type, businessName: data.businessName }) });
+      pendingRegistration = null;
+      sessionStorage.removeItem('ap-invite');
+      setSignedInUser(result.user);
+      syncAccountData(result.user).catch(() => {});
+      closeModals();
+      toast('Llogaria u krijua dhe u ruajt në server.');
+      openLocationSetup();
       verificationCode = '';
       document.getElementById('auth-form').reset();
-      event.currentTarget.reset();
+      byId('verification-form').reset();
     } catch (error) { document.getElementById('verification-error').textContent = error.message || 'Verifikimi nuk u krye.'; }
     finally { submit.disabled = false; }
   }, true);
@@ -171,8 +262,10 @@
     clearTimeout(profileSyncTimer);
     profileSyncTimer = setTimeout(() => {
       const user = currentUser();
-      if (user) request('/api/auth/profile', { method: 'PATCH', body: body(user) }).then(result => {
-        if (result.user && currentUser()?.email === result.user.email) {
+      if (!user) return;
+      const {twoFactor, ...profile} = user;
+      request('/api/auth/profile', { method: 'PATCH', body: body(profile) }).then(result => {
+        if (result.user && currentUser() === user && user.email === result.user.email) {
           users = users.map(item => item.email === result.user.email ? result.user : item);
           try { localStorage.setItem(STORAGE.users, JSON.stringify(users)); } catch {}
         }
@@ -199,7 +292,7 @@
   });
   request('/api/auth/me').then(({ user }) => {
     if (!user) {
-      if (currentEmail) { currentEmail = ''; sessionStorage.removeItem('autopjese-session'); renderAccount(); }
+      currentEmail = ''; sessionStorage.removeItem('autopjese-session'); renderAccount();
       request('/api/listings').then(result => {
         if (currentUser() || !Array.isArray(result.listings)) return;
         listings = [...listings.filter(item => !item.email), ...result.listings];

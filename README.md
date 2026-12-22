@@ -27,6 +27,22 @@ Mos e dërgo `.env` në GitHub. `.env.example` përmban vetëm vlera shembull.
 
 Backend-i lokal ruan llogaritë, sesionet, porositë dhe njoftimet te `data/`. Kjo dosje përjashtohet nga Git. Të dhënat ruhen lokalisht në server dhe nuk sinkronizohen mes serverëve. Para përdorimit publik, zëvendëso ruajtjen me skedarë me databazë të qëndrueshme dhe vendose serverin pas HTTPS.
 
+## Verifikimi me dy hapa gjatë hyrjes
+
+Përdoruesi mund ta aktivizojë te **Llogaria → Profili dhe siguria → Verifikimi me dy hapa**. Për ta aktivizuar ose çaktivizuar, konfirmon fjalëkalimin dhe kodin që merr në emailin e regjistruar. Ky ndryshim i mbyll sesionet e tjera. Kur verifikimi është aktiv, ndryshimi i emailit kërkon çaktivizimin paraprak të tij.
+
+Pas fjalëkalimit të saktë, vetëm llogaritë me këtë opsion aktiv marrin një kod 6-shifror nga `noreply@autopjesa.net`. Kodi vlen 5 minuta dhe përdoret vetëm një herë. Ridërgimi lejohet pas 60 sekondash dhe e zëvendëson kodin e mëparshëm. Brenda 15 minutash lejohen deri në 5 dërgime për adresë. Pas 5 gabimeve radhazi duhet të pritet. Rifillimi i procesit Node i skadon kodet në pritje. Për disa procese nevojitet ruajtje e përbashkët me përditësime atomike, si te funksioni i Netlify.
+
+### Para publikimit
+
+1. Në Brevo, [autentiko domenin](https://help.brevo.com/hc/en-us/articles/12163873383186) `autopjesa.net`. Te Namecheap → Advanced DNS → Host Records vendos vlerat e sakta që jep Brevo për kodin e verifikimit dhe DKIM. Kontrollo DMARC. Nëse ka një rekord `_dmarc`, ruaj politikën ekzistuese dhe shmang një rekord të dytë. Lëri të paprekura MX, SPF dhe Email Forwarding në Namecheap.
+2. Shto dhe verifiko dërguesin `Autopjesa.net <noreply@autopjesa.net>` në Brevo. Kontrollo që llogaria të lejojë email transaksional dhe të ketë kuotë të mjaftueshme.
+3. Ruaj çelësin API të Brevo si `BREVO_API_KEY` vetëm në server. Shërbimi systemd i këtij projekti lexon `/etc/autopjesa.env`. Për zhvillim lokal përdor `.env`, ndërsa në Netlify kufizoje te Functions në mjedisin përkatës. Mos vendos çelësa në GitHub, në shfletues ose në konfigurim publik.
+4. Ekzekuto `npm test` për skenarët me email të simuluar. Në një mjedis prove me HTTPS dhe me adresën tënde, provo aktivizimin, daljen, hyrjen nga një dritare private dhe çaktivizimin. Kontrollo dërguesin, kohën e mbërritjes dhe dosjen Spam. Pastaj provo edhe një llogari pa këtë opsion.
+5. Publiko së bashku faqen dhe API-në vetëm pasi të funksionojë dërgimi. Kontrollo paraprakisht llogaritë që kanë tashmë `twoFactor` aktiv. Kur shërbimi i emailit mungon, ato nuk mund ta përfundojnë hyrjen. Mos e çaktivizo kontrollin automatikisht në rast gabimi.
+
+Ky opsion vlen për hyrjen në llogari. Regjistrimi i ri ka procesin e vet të veçantë, të përshkruar më poshtë.
+
 ## Paysera
 
 Pagesat e promovimeve kërkojnë këto variabla private:

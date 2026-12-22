@@ -1,6 +1,7 @@
 import {profile,usernameFor} from '../profiles.mjs';
 import {storyRoute} from '../stories.mjs';
 import rewards from '../../rewards-api.js';
+import codes from '../../login-codes-api.js';
 import { getStore } from '@netlify/blobs';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -14,11 +15,11 @@ const reply = (status, data, session) => Response.json(data, {status, headers:{
 }});
 const fail = (status, error, message) => reply(status,{error,message});
 const clean = (value, size) => typeof value === 'string' ? value.trim().slice(0,size) : '';
-const profileFields = ['location','profilePhoto','businessLogo','socials','workHours','devices','twoFactor','profanityStrikes','profanityBlockedUntil'];
-const safe = ({passwordHash,passwordSalt,...user}) => user;
+const profileFields = ['location','profilePhoto','businessLogo','socials','workHours','devices','profanityStrikes','profanityBlockedUntil'];
+const safe = ({passwordHash,passwordSalt,factorVersion,...user}) => user;
 
 export const config = {
-  path: ['/api/seller-tools/shop','/api/session','/api/story-package','/api/stories','/api/stories/delete','/api/story-photo','/api/rewards/collect','/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
+  path: ['/api/seller-tools/shop','/api/session','/api/story-package','/api/stories','/api/stories/delete','/api/story-photo','/api/rewards/collect','/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/2fa','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
   rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip'] }
 };
 
@@ -55,6 +56,16 @@ export async function accounts(req, store) {
     if (sessionKey) await store.delete(sessionKey);
     return reply(200,{ok:true},cookie('',0));
   }
+  const signIn = async (account,key,status=200) => {
+    account.username = await usernameFor(store,key,account);
+    const next = randomBytes(32).toString('hex');
+    await store.setJSON('sessions/' + hash(next),{key,expires:Date.now()+ttl*1000,factorVersion:account.factorVersion});
+    return reply(status,{user:safe(account)},cookie(next,ttl));
+  };
+  const checkPassword = async (account,password) => {
+    const candidate = await derive(password,account.passwordSalt,64);
+    return timingSafeEqual(candidate,Buffer.from(account.passwordHash,'hex'));
+  };
   const email = clean(body.email,320).toLowerCase();
   const name = clean(body.name,100), phone = clean(body.phone,40);
   const businessName = clean(body.businessName,120);
@@ -74,18 +85,19 @@ export async function accounts(req, store) {
       if (!result.modified) return fail(409,'email_exists','Ky email ka një llogari. Hyr në llogari.');
     } else {
       account = await read(key);
-      const candidate = await derive(password,account?.passwordSalt || 'missing',64);
-      if (!account || !timingSafeEqual(candidate,Buffer.from(account.passwordHash,'hex')))
-        return fail(401,'invalid_credentials','Email-i ose fjalëkalimi nuk është i saktë.');
+      if (!account && body.challengeId === undefined) await derive(password,'missing',64);
+      const check = await codes.authorize(store,account,body,null,value=>checkPassword(account,value));
+      if (check) return reply(check.status,check.data);
     }
-    account.username = await usernameFor(store,key,account);
-    const next = randomBytes(32).toString('hex');
-    await store.setJSON('sessions/' + hash(next),{key,expires:Date.now()+ttl*1000});
-    return reply(register ? 201 : 200,{user:safe(account)},cookie(next,ttl));
+    return signIn(account,key,register ? 201 : 200);
   }
   const session = sessionKey && await read(sessionKey);
   if (session && session.expires <= Date.now()) await store.delete(sessionKey);
-  const user = session && session.expires > Date.now() && await read(session.key);
+  const writingProfile = route === 'PATCH /api/auth/profile' || route === 'POST /api/auth/2fa';
+  const active = session && session.expires > Date.now();
+  const snapshot = active && writingProfile && await store.getWithMetadata(session.key,{type:'json'});
+  const account = active && (writingProfile ? snapshot?.data : await read(session.key));
+  const user = account && !account.blocked && account.factorVersion === session.factorVersion ? account : null;
   if (route === 'GET /api/session' || route === 'GET /api/auth/me') {
     if (user) user.username = await usernameFor(store,session.key,user);
     return reply(200,{user:user ? safe(user) : null});
@@ -94,6 +106,17 @@ export async function accounts(req, store) {
   if (['GET /api/stories','GET /api/story-photo','POST /api/stories','POST /api/stories/delete'].includes(route))
     return storyRoute({route,store,user,body,url:new URL(req.url),reply,fail});
   if (!user) return fail(401,'not_signed_in');
+  if (route === 'POST /api/auth/2fa') {
+    const check = await codes.authorize(store,user,body,sessionKey,value=>checkPassword(user,value));
+    if (check) return reply(check.status,check.data);
+    if (!(await read(sessionKey))) return fail(401,'not_signed_in');
+    user.twoFactor = body.enabled;
+    user.factorVersion = randomUUID();
+    const result = await store.setJSON(session.key,user,{onlyIfMatch:snapshot.etag});
+    if (!result.modified) return fail(409,'account_changed','Llogaria ka ndryshuar. Provo përsëri.');
+    await store.delete(sessionKey);
+    return signIn(user,session.key);
+  }
   const collect = route === 'POST /api/rewards/collect';
   if (collect || route === 'GET /api/rewards/visit' || route === 'POST /api/rewards/visit') {
     const key = 'rewards/' + user.id;
@@ -110,7 +133,9 @@ export async function accounts(req, store) {
     user.username = await usernameFor(store,session.key,user);
     Object.assign(user,{name,phone,businessName});
     for (const field of profileFields) if (Object.hasOwn(body,field)) user[field] = body[field];
-    await store.setJSON(session.key,user);
+    // A delayed profile sync must not undo a simultaneous 2FA change.
+    const result = await store.setJSON(session.key,user,{onlyIfMatch:snapshot.etag});
+    if (!result.modified) return fail(409,'account_changed','Rifresko profilin dhe provo përsëri.');
     return reply(200,{user:safe(user)});
   }
   const dataKey = 'private/' + user.id;

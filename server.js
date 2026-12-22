@@ -16,6 +16,8 @@ const ACCOUNT_FILE = path.join(ROOT, 'data', 'accounts.json');
 const APP_STATE_FILE = path.join(ROOT, 'data', 'app-state.json');
 const SESSION_FILE = path.join(ROOT, 'data', 'sessions.json');
 const sessions = new Map();
+const codes = require('./login-codes-api');
+const challenges = codes.memoryStore();
 const ACCOUNT_DATA_KEYS = new Set(['autopjese-chats-v1', 'autopjese-appointments-v1', 'autopjese-cart-v1', 'autopjese-orders-v1', 'autopjese-business-promotion-requests', 'autopjese-promotion-requests']);
 loadEnvFile();
 const PORT = Number(process.env.PORT) || 8787;
@@ -78,14 +80,18 @@ function writeAccounts(accounts) {
 }
 
 function publicAccount(account) {
-  const { passwordSalt, passwordHash, invitedBy, ...safeAccount } = account;
+  const { passwordSalt, passwordHash, invitedBy, factorVersion, ...safeAccount } = account;
   return safeAccount;
 }
 
-function sessionCookie(request) {
+function sessionKey(request) {
   const token = String(request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('autopjese_session='))?.slice('autopjese_session='.length);
   if (!token) return null;
-  const key = crypto.createHash('sha256').update(token).digest('hex'), session = sessions.get(key);
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function sessionCookie(request) {
+  const key = sessionKey(request), session = key && sessions.get(key);
   if (!session) return null;
   if (session.expiresAt <= Date.now()) { sessions.delete(key); writeSessions(); return null; }
   return session.email;
@@ -450,6 +456,14 @@ const marketplaceRoutes = new Map([
 ]);
 
 async function handleApi(request, response, url) {
+  if (['/api/auth/login', '/api/auth/2fa', '/api/auth/profile'].includes(url.pathname) && ['POST','PATCH'].includes(request.method)) {
+    const origin = request.headers.origin;
+    if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] || '') ||
+        request.headers['sec-fetch-site'] === 'cross-site' ||
+        (origin && origin !== 'https://' + request.headers.host && origin !== 'http://' + request.headers.host)) {
+      return json(response,403,{error:'invalid_request'});
+    }
+  }
   const collect = url.pathname === '/api/rewards/collect' && request.method === 'POST';
   if (collect || (url.pathname === '/api/rewards/visit' && ['POST','GET'].includes(request.method))) {
     if (collect && (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] || '') ||
@@ -1069,15 +1083,34 @@ async function handleApi(request, response, url) {
     return json(response, 201, { user: publicAccount(account) });
   }
 
-  if (url.pathname === '/api/auth/login' && request.method === 'POST') {
+  if (['/api/auth/login','/api/auth/2fa'].includes(url.pathname) && request.method === 'POST') {
     let body;
-    try { body = await readBody(request, 8192); }
-    catch (error) { return json(response, error.statusCode || 400, { error: 'invalid_request' }); }
-    const email = String(body.email || '').trim().toLowerCase(), password = String(body.password || '');
-    const account = readAccounts().find(item => item.email === email);
-    if (!account || account.blocked || !safeEqual(passwordHash(password, account.passwordSalt), account.passwordHash)) return json(response, 401, { error: 'invalid_credentials', message: 'Email-i ose fjalëkalimi nuk është i saktë.' });
-    startSession(response, account);
-    return json(response, 200, { user: publicAccount(account) });
+    try { body = await readBody(request,8192); }
+    catch (error) { return json(response,error.statusCode || 400,{error:'invalid_request'}); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json(response,400,{error:'invalid_request'});
+    const settings = url.pathname.endsWith('/2fa');
+    const email = settings ? sessionCookie(request) : String(body.email || '').trim().toLowerCase();
+    const account = email && readAccounts().find(item => item.email === email);
+    const denied = () => json(response,401,{error:'invalid_credentials',message:'Email-i ose fjalëkalimi nuk është i saktë.'});
+    if (settings && !email) return json(response,401,{error:'not_signed_in',message:'Hyr përsëri në llogari.'});
+    const result = await codes.authorize(challenges, account, body, settings ? sessionKey(request) : null,
+      password => safeEqual(passwordHash(password,account.passwordSalt),account.passwordHash));
+    if (result) return json(response,result.status,result.data);
+    let current = account;
+    if (settings || account.twoFactor) {
+      const accounts = readAccounts();
+      current = accounts.find(a => a.id === account.id);
+      if (!current || current.blocked || current.email !== email || current.passwordHash !== account.passwordHash ||
+          current.factorVersion !== account.factorVersion || (settings && sessionCookie(request) !== email)) return denied();
+      if (settings) {
+        current.twoFactor = body.enabled;
+        current.factorVersion = crypto.randomUUID();
+        logoutAll(email);
+        writeAccounts(accounts);
+      }
+    }
+    startSession(response, current);
+    return json(response,200,{user:publicAccount(current)});
   }
 
   if (url.pathname === '/api/auth/me' && request.method === 'GET') {
@@ -1110,10 +1143,12 @@ async function handleApi(request, response, url) {
     const name = String(body.name || '').trim().slice(0, 100), phone = String(body.phone || '').trim().slice(0, 40), businessName = account.accountType === 'business' ? String(body.businessName || '').trim().slice(0, 120) : account.businessName;
     const newEmail = String(body.email || '').trim().toLowerCase();
     if (name.length < 2 || phone.length < 5 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || account.accountType === 'business' && !businessName) return json(response, 400, { error: 'invalid_profile' });
+    if (newEmail !== email && account.twoFactor)
+      return json(response,409,{error:'protected_email',message:'Adresa e verifikimit nuk mund të ndryshohet nga profili kur 2FA është aktiv.'});
     if (newEmail!==email && String(process.env.AUTOPJESA_ADMIN_EMAILS||'').toLowerCase().split(',').map(v=>v.trim()).includes(newEmail))return json(response,403,{error:'reserved_email'});
     if (accounts.some(item => item !== account && item.email === newEmail)) return json(response, 409, { error: 'email_exists' });
     account.name = name; account.phone = phone; account.email = newEmail; account.businessName = businessName;
-    for (const key of ['location', 'profilePhoto', 'businessLogo', 'socials', 'workHours', 'twoFactor', 'devices', 'profanityStrikes', 'profanityBlockedUntil']) {
+    for (const key of ['location', 'profilePhoto', 'businessLogo', 'socials', 'workHours', 'devices', 'profanityStrikes', 'profanityBlockedUntil']) {
       if (Object.hasOwn(body, key)) account[key] = body[key];
     }
     if (newEmail !== email) {

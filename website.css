@@ -573,3 +573,30 @@ html[data-theme] body .site-notifications-header { position:relative; }
 .seller-news footer button:last-child { background:var(--logo-button); color:var(--logo-button-text); padding:12px 16px; }
 .seller-news button:disabled { opacity:.65; cursor:wait; }
 .seller-news-send { width:100%; margin:8px 0; }
+
+/* Account security */
+#factor-dialog {
+  width:min(414px,calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+  margin:auto; padding:clamp(20px,5vw,32px); border:1px solid var(--stroke);
+  border-radius:22px; background:var(--surface); color:var(--text);
+  box-shadow:0 22px 85px #0a11283d; font:500 14px/1.55 var(--font);
+}
+#factor-dialog::backdrop { background:rgba(20,23,41,.62); backdrop-filter:blur(5px); }
+#factor-dialog [hidden],#factor-error:empty { display:none!important; }
+#factor-dialog .factor-brand { display:flex; align-items:center; gap:8px; font:800 11px var(--display); letter-spacing:1.6px; }
+#factor-heading { margin:20px 0 10px; font:800 24px/1.2 var(--display); letter-spacing:-.7px; }
+#factor-note { margin:0; color:var(--secondary); }
+#factor-address { display:block; margin:4px 0 22px; overflow-wrap:anywhere; }
+#factor-form label { display:block; font-weight:700; font-size:13px; }
+#factor-form input { display:block; margin:7px 0 0; width:100%; height:49px; padding:10px 14px; border-radius:11px; border:1px solid var(--stroke); color:inherit; background:var(--surface-soft); font:500 16px var(--font); }
+#factor-form #factor-code { text-align:center; font:750 23px var(--display); font-variant-numeric:tabular-nums; letter-spacing:.36em; padding-left:calc(14px + .36em); }
+#factor-form #factor-code::placeholder { opacity:.42; }
+#factor-form :focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+#factor-form button { font:700 14px/1.4 var(--font); min-height:44px; color:inherit; border:0; background:transparent; cursor:pointer; }
+#factor-form button:disabled { cursor:default; opacity:.55; }
+#factor-form #factor-submit { margin-top:18px; width:100%; color:var(--logo-button-text); background:var(--logo-button); border-radius:11px; height:48px; }
+#factor-dialog .factor-actions { display:flex; gap:14px; justify-content:space-between; flex-wrap:wrap; margin:6px 0 -10px; }
+#factor-form #factor-cancel { color:var(--secondary); }
+#factor-error { margin:10px 0 0; font-size:13px; color:#ae243f; }
+html[data-theme="dark"] #factor-error { color:#ffacb6; }
+#account-settings-modal #two-factor-status { font-size:13px; line-height:1.5; color:var(--secondary); }

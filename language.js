@@ -116,6 +116,30 @@
     'Pamje anësore e veturës me motorin dhe baterinë të dukshme':'Side view of the car showing the engine and battery'
   });
   Object.assign(sqToEn,{'Viti i veturës':'Vehicle year','Pa vit të caktuar':'Any year'});
+  Object.assign(sqToEn,{
+    'Verifiko hyrjen':'Verify sign-in',
+    'Verifikimi me dy hapa':'Two-step verification',
+    'Aktivizo verifikimin me dy hapa':'Enable two-step verification',
+    'Çaktivizo verifikimin me dy hapa':'Disable two-step verification',
+    'Kontrollo emailin dhe dosjen Spam. Kodi vlen 5 minuta. E dërguam te':'Check your inbox and Spam. Your code expires in 5 minutes. We sent it to',
+    'Pas konfirmimit do të dalësh nga pajisjet e tjera. Shkruaj fjalëkalimin për të marrë kodin te':'Confirming will sign you out on other devices. Enter your password to receive a code at',
+    'Fjalëkalimi aktual':'Current password','Kodi 6-shifror':'6-digit code','Dërgo kodin':'Send code',
+    'Anulo':'Cancel','Dërgo kod të ri':'Resend code','Konfirmo ndryshimin':'Confirm change',
+    'Verifiko dhe hyr':'Verify and sign in',
+    '2FA është aktiv. Kodin e hyrjes e merr në email. Për të ndryshuar emailin, çaktivizo fillimisht 2FA.':'2FA is on. Sign-in codes are sent to your email. Turn off 2FA before changing it.',
+    '2FA është joaktiv. Aktivizoje për të marrë një kod në email pas fjalëkalimit.':'2FA is off. Turn it on to receive a code by email after entering your password.',
+    'Kodi nuk është i saktë. Provo përsëri.':'Incorrect code. Please try again.',
+    'Kodi ka skaduar ose është përdorur. Kthehu dhe provo përsëri.':'The code has expired or was used. Go back and try again.',
+    'Kodi nuk mund të dërgohet tani. Provo përsëri më vonë.':'We could not send a code. Please try again later.',
+    'Rifresko cilësimet e llogarisë.':'Refresh your account settings.',
+    'Kërkesa ka ndryshuar. Përdor kodin më të fundit.':'The request has changed. Use the latest code.',
+    'Llogaria ndryshoi. Hyr përsëri.':'The account changed. Please sign in again.',
+    'Email-i ose fjalëkalimi nuk është i saktë.':'The email or password is incorrect.',
+    'Ke arritur kufirin e provave. Provo përsëri pas 15 minutash.':'Attempt limit reached. Try again in 15 minutes.',
+    'Prit edhe':'Wait another', 'sekonda për një kod të ri.':'seconds for a new code.',
+    'Verifikimi me dy hapa u aktivizua.':'Two-step verification is on.',
+    'Verifikimi me dy hapa u çaktivizua.':'Two-step verification is off.'
+  });
   const reverse={};for(const [sq,en] of Object.entries(sqToEn))if(!(en in reverse))reverse[en]=sq;
   const attrs=['placeholder','aria-label','title','alt'];
   const textRecords=new WeakMap(),attributeRecords=new WeakMap();
@@ -124,6 +148,7 @@
   function swap(value,target) {
     const map = target==='en' ? sqToEn : reverse;
     const trimmed = value.trim();
+    if (/^[^\s@]+@[^\s@]+$/.test(trimmed)) return value;
     if (!trimmed || (target==='sq' && Object.hasOwn(sqToEn,trimmed))) return value;
     if (Object.hasOwn(map,trimmed)) return value.replace(trimmed,()=>map[trimmed]);
     // Match whole words once. Replacing fragments inside translated words changed MODELI to MODELII.

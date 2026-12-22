@@ -342,7 +342,7 @@ test('All selectable vehicles resolve without borrowing another model illustrati
       assert.equal(layout(make,variant).key,make+' '+variant);
       assert.ok(scope.window.vehicleOptions.matches(make,variant,{model:variant}));
     }
-    for(const y of [1979,1989,1997,2001,2007,2010,2014,2020,2025]){
+    for(const y of [1979,1989,1997,2001,2005,2007,2010,2014,2020,2025]){
       const car=layout(make,model,y);
       assert.equal(car.key,make+' '+model);
       if(car.label==='model'){
@@ -365,8 +365,23 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   assert.equal(layout('Škoda','Octavia').index,31);
   assert.equal(layout('Audi','A3').index,30);
   assert.equal(layout('Mercedes','C 220',2011).index,42);
-  assert.equal(layout('Audi','A4',2010).index,43);
-  assert.equal(sprites.size,48);
+  assert.equal(layout('Audi','A4',2010).index,51);
+  assert.equal(sprites.size,68);
+  const audi=(model,y)=>layout('Audi',model,y).index;
+  assert.deepEqual(['8L','8P','8V','8Y'].map(c=>audi('A3 '+c,2024)),[70,65,50,30]);
+  assert.deepEqual([5,6,7,8,9].map(n=>audi('A4 B'+n)),[71,66,67,51,1]);
+  assert.deepEqual([5,6,7,8].map(n=>audi('A6 C'+n)),[72,68,53,9]);
+  assert.equal(audi('A4 B8 Avant'),52);
+  assert.equal(audi('A4 B7 S line'),67);
+  assert.equal(audi('A6 C8 · Avant'),58);
+  assert.equal(audi('A3 8V · Limousine'),73);
+  assert.equal(audi('A5 · Coupé'),74);
+  assert.equal(audi('Q7 4L'),69);
+  for(const m of catalogue.Audi)assert.equal(layout('Audi',m).label,'model',m);
+  for(let i=10;i<=14;i++){
+    const png=fs.readFileSync(path.join(__dirname,'assets','studio-'+i+'.png'));
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[887,1774]);
+  }
   assert.deepEqual(Array.from({length:8},(_,i)=>layout('VW','Golf '+(i+1),2018).index),[45,46,47,35,36,37,0,38]);
   assert.equal(scope.window.golfGeneration('Golf 1.9 TDI'),0);
   assert.equal(scope.window.golfGeneration('Golf 6, 2009–2012'),6);

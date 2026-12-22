@@ -10,14 +10,35 @@
     ['GTI|GTD|GTE|R|R-Line|Variant|Alltrack','1.0 TSI|1.2 TSI|1.4 TSI|1.5 TSI|1.6 TDI|2.0 TDI|2.0 TSI'],
     ['GTI|GTD|GTE|R|R-Line|Variant|Alltrack','1.0 TSI|1.5 TSI|1.5 eTSI|2.0 TDI|2.0 TSI']
   ];
+  const audiOptions={
+    A1:['Sportback|S line','1.0 TFSI|1.2 TFSI|1.4 TFSI|1.6 TDI'],
+    A3:['Sportback|Limousine|Cabriolet|S line|quattro','1.6 TDI|1.9 TDI|2.0 TDI|1.4 TFSI|1.5 TFSI|2.0 TFSI'],
+    A4:['Limousine|Avant|allroad|S line|quattro','1.8 T|1.9 TDI|2.0 TDI|2.5 TDI|2.7 TDI|3.0 TDI|2.0 TFSI'],
+    A5:['Sportback|Coupé|Cabriolet|S line|quattro','2.0 TDI|3.0 TDI|2.0 TFSI'],
+    A6:['Limousine|Avant|allroad|S line|quattro','1.9 TDI|2.0 TDI|2.5 TDI|2.7 TDI|3.0 TDI|3.0 TFSI'],
+    A7:['Sportback|S line|quattro','3.0 TDI|3.0 TFSI'],
+    A8:['L|quattro','3.0 TDI|4.2 TDI|4.0 TFSI'],
+    Q2:['S line|quattro','1.0 TFSI|1.5 TFSI|1.6 TDI|2.0 TDI'],
+    Q3:['Sportback|S line|quattro','1.4 TFSI|1.5 TFSI|2.0 TFSI|2.0 TDI'],
+    Q5:['Sportback|S line|quattro','2.0 TDI|3.0 TDI|2.0 TFSI'],
+    Q7:['S line|quattro','3.0 TDI|4.2 TDI|3.0 TFSI'],
+    Q8:['S line|quattro','3.0 TDI|3.0 TFSI'],
+    TT:['Coupé|Roadster','1.8 T|2.0 TFSI|3.2 VR6']
+  };
   function suggestions(make,base,code){
+    if(make==='Audi'){
+      if(base.includes('e-tron')||base==='Q4')return ['quattro|S line',''];
+      const [body,engines]=audiOptions[base]||['',''];
+      if(base==='A3'&&code==='8L')return ['quattro','1.6|1.8 T|1.9 TDI'];
+      if(base==='A4'&&code==='B5')return ['Limousine|Avant|quattro','1.6|1.8 T|1.9 TDI|2.5 TDI'];
+      if(base==='A5'&&code==='B10')return ['Limousine|Avant|S line|quattro','2.0 TDI|2.0 TFSI'];
+      return [body,engines.split('|').filter(v=>!(/^(8Y|8V|B8|B9|C7|C8|C9)$/.test(code)&&/^(1.9|2.5|1.8 T$)/.test(v))).join('|')];
+    }
     if(base==='Golf')return golf[+code-1]||[0,1].map(i=>[...new Set(golf.flatMap(row=>row[i].split('|')))].join('|'));
     return ({
       'Volkswagen Passat':['Variant|Alltrack|R-Line|4Motion','1.9 TDI|1.6 TDI|2.0 TDI|1.5 TSI'],
       'BMW Seria 3':['Touring|M Sport|xDrive','318d|320d|330d|320i|330i'],
       'BMW Seria 5':['Touring|M Sport|xDrive','520d|525d|530d|535d|530i'],
-      'Audi A4':['Avant|S line|quattro|allroad','1.9 TDI|2.0 TDI|3.0 TDI|2.0 TFSI'],
-      'Audi A3':['Sportback|S line|quattro','1.6 TDI|1.9 TDI|2.0 TDI|1.4 TFSI'],
       'Mercedes-Benz E-Class':['Avantgarde|Elegance|AMG Line|4MATIC','E 200|E 220 CDI|E 220 d|E 350'],
       'Mercedes-Benz C-Class':['Avantgarde|Elegance|AMG Line|4MATIC','C 180|C 200|C 220 CDI|C 220 d'],
       'Skoda Octavia':['Combi|RS|Scout','1.6 TDI|1.9 TDI|2.0 TDI|1.5 TSI']

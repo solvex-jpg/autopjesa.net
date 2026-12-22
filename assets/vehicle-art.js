@@ -39,6 +39,34 @@
   };
   // Studio sheets use one pixel coordinate system. Row bounds, wheel centres,
   // tyre radius, front and rear lamps and mirror are measured per illustration.
+  const audiRows=[
+    // Audi rows: top, bottom, axles, hub height, radius, lamps, mirror, upper contours.
+    [46,369,205,698,283,62,97,213,788,176,348,149,168,116,72,96],
+    [403,710,189,679,626,61,81,557,807,531,338,495,515,460,426,467],
+    [742,1048,196,692,966,61,90,899,817,870,344,837,858,797,761,794],
+    [1090,1388,183,685,1305,62,76,1237,824,1210,339,1178,1199,1142,1109,1144],
+    [1430,1730,187,690,1646,63,88,1577,818,1552,345,1523,1539,1482,1452,1497],
+    [55,388,228,688,301,65,122,216,781,187,364,156,180,122,80,107],
+    [403,740,214,688,652,67,111,561,792,538,360,502,527,472,425,453],
+    [754,1091,206,701,997,72,97,905,815,882,353,845,866,813,776,823],
+    [1114,1403,196,677,1324,60,98,1262,799,1237,347,1205,1226,1171,1135,1167],
+    [1451,1739,177,685,1655,59,78,1590,820,1570,324,1538,1557,1502,1472,1510],
+    [51,375,221,711,294,60,120,218,783,187,355,154,178,120,77,109],
+    [398,736,222,701,650,65,126,557,790,529,362,498,522,461,422,449],
+    [742,1075,207,689,988,67,111,893,789,869,345,839,862,800,762,791],
+    [1086,1427,191,704,1336,70,90,1248,816,1217,341,1191,1206,1146,1107,1141],
+    [1453,1762,211,695,1678,64,104,1608,776,1576,372,1544,1564,1508,1474,1520],
+    [54,373,229,693,291,60,119,222,786,178,359,156,179,122,81,112],
+    [396,709,210,681,628,58,98,559,814,524,337,497,518,454,419,455],
+    [731,1039,209,683,958,59,95,892,820,854,338,830,851,786,752,792],
+    [1064,1360,202,684,1281,58,90,1213,818,1190,333,1155,1176,1118,1084,1121],
+    [1383,1735,187,685,1645,67,96,1545,817,1528,327,1486,1509,1447,1405,1439],
+    [55,396,229,692,314,59,122,251,786,210,361,188,211,145,105,130],
+    [430,727,212,679,652,56,104,589,801,565,340,527,550,487,451,488],
+    [751,1055,202,687,975,58,85,907,817,879,332,849,872,806,773,811],
+    [1088,1397,203,683,1314,60,99,1244,797,1213,342,1183,1203,1144,1109,1149],
+    [1432,1742,193,687,1654,64,92,1585,815,1558,351,1526,1542,1491,1456,1492]
+  ];
   const poses=[
     [42,378,200,712,296,65,72,226,813,183,339,155],
     [406,716,188,694,635,62,68,567,823,543,344,508],
@@ -107,6 +135,10 @@
     [154,107,71,106],[486,450,407,451],[824,784,743,786],[1166,1122,1085,1124],[1522,1484,1438,1480],
     ...[[153,85,10,31],[576,515,440,455],[984,922,853,866]].map(row=>row.map(v=>v*887/1254))
   ];
+  audiRows.forEach((row,i)=>{
+    poses[50+i]=row.slice(0,12);
+    upper[50+i]=row.slice(12);
+  });
   const specific={
     'Audi A3':30,'Skoda Octavia':31,'Opel Astra':32,'BMW X3':33,'Volkswagen Caddy':34,'Skoda Superb':44,
     'Volkswagen Golf':0,'Audi A4':1,'BMW Seria 3':2,'Mercedes-Benz C-Class':3,
@@ -281,8 +313,33 @@
     }
     return sheets.get(id);
   }
+  // Explicit generation wins over year. Body variants use separate artwork.
+  function audiProfile(model,code,year,text){
+    const wagon=/\b(avant|allroad|kombi|estate)\b/i.test(text);
+    const saloon=/\b(sedan|limousine|limuzin[eë]?)\b/i.test(text);
+    const coupe=/\bcoup[eé]/i.test(text);
+    if(wagon)return {type:'w',index:({A4:52,A6:58})[model]};
+    if(model==='A3'&&saloon)return {type:'s',index:73};
+    if(model==='A5'&&coupe)return {type:'c',index:74};
+    if(/\b(cabriolet|roadster)\b/i.test(text))return {type:'c'};
+    if(/^Q[345]$/.test(model)&&/sportback/i.test(text))return {type:'sport'};
+    const y=year||Infinity;
+    switch(model){
+      case 'A3':return {index:({'8L':70,'8P':65,'8V':50,'8Y':30})[code||(y<2003?'8L':y<2013?'8P':y<2020?'8V':'8Y')]};
+      case 'A4':return {index:({B5:71,B6:66,B7:67,B8:51,B9:1})[code||(y<2001?'B5':y<2005?'B6':y<2008?'B7':y<2016?'B8':'B9')]};
+      case 'A6':return {index:({C5:72,C6:68,C7:53,C8:9,C9:9})[code||(y<2004?'C5':y<2011?'C6':y<2018?'C7':'C8')]};
+      case 'Q7':return {index:(code?code==='4L':y<2015)?69:19};
+      default:return {index:({A1:60,A5:54,A7:16,A8:59,Q2:61,Q3:55,Q4:62,Q5:56,Q8:57,TT:64,'e-tron':63})[model]};
+    }
+  }
   function studio(make,model,year){
     const branch=window.vehicleOptions?.parse(make,model);
+    // Also recognise manually typed seller descriptions such as "A4 B8 Avant".
+    if(token(make)==='audi'&&branch&&!branch.code){
+      const parts=String(model).trim().split(/[ ,·]+/);
+      const typed=window.vehicleOptions.parse('Audi',parts.slice(0,2).join(' '));
+      if(typed.code)Object.assign(branch,typed);
+    }
     const identified=identify(make,branch?.base||model);
     let key=identified.make+' '+identified.model;
     const productionYear=Number(year)||0;
@@ -306,7 +363,7 @@
       if(key==='BMW Seria 3'&&y<2012)index=40;
       if(key==='BMW Seria 5'&&y<2011)index=41;
       if(key==='Mercedes-Benz C-Class'&&y<2014)index=42;
-      if(key==='Audi A4'&&y<2016)index=43;
+
     }
     const bodyKey=key;
     if(branch?.code&&branch.base!=='Golf'){
@@ -315,13 +372,17 @@
         'Mercedes-Benz C-Class':{W204:42,W205:3},
         'Volkswagen Passat':{B7:39,B8:5},
         'BMW Seria 3':{E90:40,G20:2},
-        'BMW Seria 5':{F10:41,G30:8},
-        'Audi A4':{B8:43,B9:1}
+        'BMW Seria 5':{F10:41,G30:8}
       };
       if(series[key])index=series[key][branch.code];
       key+=' '+branch.code;
     }
     if(!identified.known||wagon||type!==identified.type)index=undefined;
+    if(identified.make==='Audi'&&identified.known){
+      const profile=audiProfile(identified.model,branch?.code,productionYear,model);
+      type=profile.type||type;
+      index=profile.index;
+    }
     const shape=index===undefined?diagramGeometry(bodyKey,type,productionYear):null;
     const [top,bottom,front,rear,axle,r,hx,hy,tx,ty,mx,my]=shape?.pose||poses[index];
     const [bonnet,glass,roof,tail]=shape?.upper||upper[index];
@@ -356,7 +417,7 @@
   window.drawVehicle=(mount,make,model,year,animate=true)=>{
     const layout=studio(make,model,year);
     const {index,top,bottom,front,rear,axle,r,hx,hy,tx,ty,scale,left,base}=layout;
-    const density=layout.shape?2:index>=45?1254/887:1;
+    const density=layout.shape?2:index>=45&&index<48?1254/887:1;
     mount.dataset.vehicle=layout.key;
     mount.dataset.illustration=layout.label;
     const canvas=document.createElement('canvas');
@@ -372,10 +433,10 @@
       if(!canvas.isConnected)return;
       const initial=performance.now();
       // Clip each wheel to its own axle, independent of the painted body.
-      function spin(x,travel){
+      function spin(x,travel,settle){
         if(!travel)return;
         ctx.save();
-        ctx.translate(x,axle);
+        ctx.translate(x,axle+settle);
         ctx.beginPath();ctx.arc(0,0,r*.88,0,Math.PI*2);ctx.clip();
         ctx.rotate(travel/r);
         ctx.drawImage(img,(x-r)*density,(axle-r)*density,2*r*density,2*r*density,-r,-r,2*r,2*r);
@@ -397,7 +458,7 @@
         ctx.save();
         ctx.translate(left+travel*scale,base);ctx.scale(scale,scale);
         ctx.save();
-        if(index>=45){
+        if(index>=45&&index<48){
           // Isolate the adjacent roof and tyres where the sheet rows overlap.
           const cut=index===45?[[0,0],[1254,0],[1254,448],[910,448],[870,430],[415,430],[390,448],[0,448]]:
             index===46?[[0,451],[390,451],[430,437],[880,437],[910,451],[1254,451],[1254,866],[910,866],[875,845],[410,845],[380,866],[0,866]]:
@@ -409,7 +470,7 @@
         ctx.globalCompositeOperation='lighten';
         ctx.drawImage(img,0,top*density,887*density,(bottom-top)*density,0,top+settle,887,bottom-top);
         ctx.restore();
-        spin(front,travel);spin(rear,travel);
+        spin(front,travel,settle);spin(rear,travel,settle);
         ctx.globalCompositeOperation='screen';
         const light=Math.min(1,Math.max(0,(t-.72)*5));
         const flash=Math.exp(-Math.pow((t-1.01)/.16,2));

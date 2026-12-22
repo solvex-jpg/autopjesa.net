@@ -326,3 +326,41 @@ test('Story moderation requires a received message in the specified conversation
   assert.equal(flag('1'),200);
   assert.deepEqual(state.club.messageReports.map(x=>x.text),['one']);
 });
+
+test('All selectable vehicles resolve without borrowing another model illustration',()=>{
+  const vm=require('node:vm');
+  const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
+  const catalogue=vm.runInNewContext('('+read('app.js').split('const vehicleModels=')[1].split(';')[0]+')');
+  const scope={window:{},matchMedia:()=>({matches:true})};
+  vm.runInNewContext(read('assets/vehicle-art.js'),scope);
+  const layout=scope.window.vehicleLayout, sprites=new Map();
+  for(const [make,models] of Object.entries(catalogue))for(const model of models){
+    for(const y of [1997,2007,2010,2014,2020,2025]){
+      const car=layout(make,model,y);
+      assert.equal(car.key,make+' '+model);
+      if(car.label==='model'){
+        assert.equal(sprites.get(car.index)||car.key,car.key);
+        sprites.set(car.index,car.key);
+      }else assert.equal(car.index,undefined);
+      for(const x of [145,391,667,1505,1765]){
+        const [a,b]=car.remap(x,427);
+        assert.ok(a>0&&a<1902&&b>0&&b<827,car.key);
+      }
+    }
+  }
+  assert.deepEqual([2008,2013,2020,2025].map(y=>layout('Mercedes','E 220 CDI',y).index),[20,21,22,23]);
+  assert.equal(layout('Mercedes-Benz','E Klas',2020).index,22);
+  assert.equal(layout('BMW','320d',2021).index,2);
+  assert.equal(layout('VW','Golf 7').index,0);
+  assert.deepEqual([2001,2006,2010,2015,2023].map(y=>layout('VW','Golf',y).index),[35,36,37,0,38]);
+  assert.equal(layout('VW','Golf VI').index,37);
+  assert.equal(layout('Škoda','Octavia').index,31);
+  assert.equal(layout('Audi','A3').index,30);
+  assert.equal(layout('Mercedes','C 220',2011).index,42);
+  assert.equal(layout('Audi','A4',2010).index,43);
+  assert.equal(sprites.size,45);
+  for(const index of sprites.keys())assert.ok(fs.existsSync(path.join(__dirname,'assets','studio-'+Math.floor(index/5)+'.png')));
+  assert.equal(layout('Audi','A4 Avant').type,'w');
+  assert.equal(layout('Toyota','Unknown').index,undefined);
+  assert.equal(layout('Peugeot','2008').type,'u');
+});

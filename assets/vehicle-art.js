@@ -65,6 +65,21 @@
     [768,1076,174,680,997,62,82,930,826,907,342,865],
     [1110,1415,168,685,1336,63,79,1265,829,1245,341,1206],
     [1455,1754,159,691,1674,63,73,1608,828,1585,332,1547],
+    [35,355,215,702,271,62,104,202,802,167,361,140],
+    [382,696,192,682,611,61,86,543,822,514,328,478],
+    [718,1039,212,702,954,61,94,881,790,844,340,825],
+    [1057,1388,184,688,1305,65,88,1215,807,1186,350,1158],
+    [1400,1762,190,693,1688,60,91,1603,806,1585,311,1536],
+    [31,369,222,704,296,59,93,223,798,194,362,167],
+    [394,716,216,704,639,61,101,558,802,525,333,506],
+    [732,1058,213,708,981,61,104,898,795,864,335,841],
+    [1078,1401,205,707,1320,62,101,1245,803,1208,338,1189],
+    [1422,1744,195,679,1660,59,81,1586,832,1555,315,1525],
+    [45,358,187,687,273,61,93,211,817,173,356,148],
+    [386,695,181,678,611,61,83,542,817,514,347,481],
+    [721,1034,187,684,953,62,96,880,815,859,351,825],
+    [1060,1370,197,694,1286,62,87,1218,820,1193,354,1155],
+    [1412,1732,190,679,1646,63,88,1573,808,1549,320,1515],
     [33,337,210,724,260,63,99,195,805,150,364,131],
     [346,673,206,726,597,65,96,524,816,474,337,450],
     [681,1020,187,712,944,69,81,848,822,816,338,787],
@@ -81,9 +96,13 @@
     [175,131,93,134],[530,480,442,488],[878,836,798,843],
     [1219,1175,1137,1181],[1566,1519,1483,1525],
     [140,88,56,67],[458,403,361,383],[797,740,694,712],
-    [1144,1075,1037,1038],[1545,1474,1389,1387]
+    [1144,1075,1037,1038],[1545,1474,1389,1387],
+    [146,100,61,78],[485,445,403,446],[826,786,742,763],[1164,1112,1073,1096],[1543,1495,1418,1429],
+    [169,124,76,90],[505,456,413,428],[844,795,751,767],[1187,1148,1098,1111],[1530,1488,1448,1488],
+    [154,107,71,106],[486,450,407,451],[824,784,743,786],[1166,1122,1085,1124],[1522,1484,1438,1480]
   ];
   const specific={
+    'Audi A3':30,'Skoda Octavia':31,'Opel Astra':32,'BMW X3':33,'Volkswagen Caddy':34,'Skoda Superb':44,
     'Volkswagen Golf':0,'Audi A4':1,'BMW Seria 3':2,'Mercedes-Benz C-Class':3,
     'BMW X5':4,'Volkswagen Passat':5,'Volkswagen Tiguan':6,'Volkswagen Polo':7,
     'BMW Seria 5':8,'Audi A6':9,'Fiat 500':10,'Ford Transit':11,'Toyota Hilux':12,
@@ -92,14 +111,155 @@
     'Mercedes-Benz S-Class':24,'Mercedes-Benz A-Class':25,'Mercedes-Benz B-Class':26,
     'Mercedes-Benz GLE':27,'Mercedes-Benz Vito':28,'Mercedes-Benz Sprinter':29
   };
-  // Prefer a related model of the same make to a different brand.
-  const related={
-    'Mercedes-Benz':{CLA:3,CLS:22,GLA:17,GLB:17,GLS:27,EQC:17},
-    BMW:{'Seria 2':2,'Seria 4':2,'Seria 6':8,'Seria 7':8,i4:2,X1:4,X2:4,X3:4,X4:4,X6:4,X7:4},
-    Audi:{A5:16,A8:1,Q2:19,Q3:19,Q4:19,Q5:19,Q8:19,'e-tron':19},
-    Volkswagen:{Touareg:6,'T-Roc':6,'T-Cross':6,Arteon:5,'ID.3':0,'ID.4':6}
+  const token=value=>String(value??'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const brands=new Map(Object.keys(models).map(make=>[token(make),make]));
+  function identify(make,model){
+    const alias={vw:'volkswagen',mercedes:'mercedesbenz',benz:'mercedesbenz',mb:'mercedesbenz'};
+    const brand=alias[token(make)]||token(make);
+    make=brands.get(brand)||String(make||'').trim();
+    let code=token(model);
+    if(brands.has(brand)&&!Object.keys(models[make]).some(n=>token(n)===code)&&code.startsWith(brand))code=code.slice(brand.length);
+    if(make==='Mercedes-Benz'){
+      code=code.replace(/^mercedes(benz)?/,'');
+      const series=code.match(/^(a|b|c|e|s)(?:class?|klas(?:se|a)?|[0-9]{3}[a-z0-9]*)?$/);
+      if(series)code=series[1]+'class';
+      code=code.replace(/^(gl[abces]|cla|cls|eqc)\d{3}.*$/,'$1');
+    }
+    if(make==='Volkswagen')code=code.replace(/^vw/,'').replace(/^golf(iv|viii|vii|vi|v)$/,'golf');
+    if(make==='BMW'){
+      code=code.replace(/^(?:serie|series|seria)([1-7])$/,'seria$1')
+        .replace(/^([1-7])(?:series|er|\d\d[di].*)?$/,'seria$1');
+    }
+    const names=brands.has(brand)?Object.keys(models[make]):[];
+    const match=names.find(name=>token(name)===code)||names.sort((a,b)=>b.length-a.length).find(name=>{
+      const suffix=code.slice(token(name).length);
+      return code.startsWith(token(name))&&/^(?:[1-8]|mk[1-8]|gti|tdi|tsi|quattro|avant|variant|sportback|[a-z]\d{2,3}|\d{2}(?:tdi|tfsi|tsi|dci|hdi)).*$/.test(suffix);
+    });
+    return {make,model:match||String(model||'').trim(),type:match?models[make][match]:'s',known:!!match};
+  }
+  // Neutral technical drawings use their own geometry, never another car's sprite.
+  // Nose, tail, front axle, rear axle, tyre radius, roof height, A and D pillars.
+  const outlines={
+    a:[95,792,221,666,62,259,395,656],h:[57,830,192,697,63,255,390,659],
+    s:[35,852,179,690,62,240,416,604],l:[21,866,169,705,62,235,405,619],
+    f:[30,857,175,692,64,228,410,560],c:[59,828,214,671,66,213,445,559],
+    u:[55,832,191,693,68,284,383,667],x:[33,854,184,706,72,293,372,676],
+    b:[28,859,177,709,73,313,346,741],w:[29,858,177,688,62,251,400,721],
+    p:[20,867,153,719,68,289,334,550],m:[52,835,198,687,63,299,346,707],
+    v:[23,864,180,700,62,355,270,805],sport:[39,848,184,708,72,270,391,553]
   };
-  const profiles={a:7,h:0,s:5,l:5,f:16,c:15,u:6,x:6,b:19,w:9,p:12,m:14,v:11};
+  const shapes={
+    'Audi A1':[91,796,222,672,62,254,392,646],
+    'Audi A5':[29,858,175,692,63,227,416,557],
+    'Audi A8':[20,867,173,706,64,229,404,627],
+    'Audi Q2':[69,818,204,681,66,278,390,646],
+    'Audi Q3':[48,839,199,695,68,276,390,667],
+    'Audi Q4':[43,844,183,701,71,279,382,658],
+    'Audi Q8':[32,855,180,704,73,264,391,564],
+    'Audi e-tron':[35,852,187,693,70,268,390,661],
+    'Audi Q5':[39,848,190,701,71,284,390,671],
+    'Audi TT':[83,804,210,675,68,222,419,543],
+    'BMW Seria 1':[59,828,187,698,64,246,411,652],
+    'BMW Seria 2':[49,838,180,682,62,232,427,550],
+    'BMW Seria 4':[37,850,172,688,64,226,426,558],
+    'BMW Seria 6':[28,859,173,695,64,224,420,557],
+    'BMW Seria 7':[21,866,168,713,65,239,412,631],
+    'BMW X1':[48,839,185,693,68,283,381,670],
+    'BMW X2':[48,839,186,695,68,268,397,551],
+    'BMW X4':[32,855,179,697,69,273,402,558],
+    'BMW X6':[34,853,179,699,74,268,398,550],
+    'BMW X7':[20,867,174,707,71,299,382,737],
+    'Volkswagen Touareg':[35,852,182,705,71,283,379,673],
+    'Mercedes-Benz CLA':[35,852,191,687,62,237,396,556],
+    'Mercedes-Benz CLS':[26,861,176,696,63,226,415,569],
+    'Mercedes-Benz GLA':[55,832,198,686,69,279,386,648],
+    'Mercedes-Benz EQC':[42,845,189,695,70,271,396,650],
+    'Mercedes-Benz GLB':[41,846,180,708,67,300,369,719],
+    'Mercedes-Benz GLS':[22,865,172,708,71,298,372,724],
+    'Volkswagen T-Roc':[63,824,203,680,69,276,385,640],
+    'Volkswagen T-Cross':[72,815,214,681,65,293,382,663],
+    'Volkswagen Arteon':[28,859,181,696,63,231,400,560],
+    'Volkswagen ID.3':[67,820,191,689,67,282,355,643],
+    'Volkswagen ID.4':[41,846,188,692,70,287,369,663],
+    'Toyota Yaris':[88,799,222,671,62,276,386,643],
+    'Jeep Wrangler':[40,847,179,692,78,322,363,777],
+    'Suzuki Jimny':[100,787,215,659,79,336,365,740],
+    'Smart Fortwo':[191,696,286,601,63,304,393,570],
+    'MINI Cooper':[98,789,211,680,63,257,363,700]
+  };
+  function diagramGeometry(key,type,year){
+    const [nose,end,front,rear,r,height,a,d]=(type==='w'?null:shapes[key])||outlines[type];
+    const axle=height-r+18,roof=18,classic=year>0&&year<2000;
+    const belt=roof+height*(type==='v'?.44:classic?.39:.345);
+    const mx=a-(type==='v'?45:86),my=belt-8;
+    const hx=nose+33,hy=Math.min(axle-20,belt+37),tx=end-25,ty=belt+19;
+    return {nose,end,a,d,belt,classic,pose:[0,height+36,front,rear,axle,r,hx,hy,tx,ty,mx,my],
+      upper:[belt+5,belt-34,roof,roof+30]};
+  }
+  function renderDiagram(layout){
+    const {shape,type,year}=layout;
+    const {nose:n,end:e,a,d,belt:b,classic,pose}=shape;
+    const [,height,f,rear,y,r,hx,hy,tx,ty,mx,my]=pose;
+    const surface=document.createElement('canvas');
+    surface.width=1774;surface.height=height*2;
+    const c=surface.getContext('2d');c.scale(2,2);
+    const line=(path,fill,stroke='#95adc4',width=1)=>{
+      const p=new Path2D(path);
+      if(fill){c.fillStyle=fill;c.fill(p)}
+      if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke(p)}
+    };
+    function metal(top,bottom,colors){
+      const g=c.createLinearGradient(0,top,0,bottom);
+      colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+      return g;
+    }
+    const van=type==='v',pickup=type==='p',short=['c','a'].includes(type);
+    const upright=van||pickup||type==='b'||(classic&&type!=='c');
+    const glassEnd=pickup?d+5:Math.min(e-30,d+(upright?21:type==='f'||type==='sport'?187:short?80:119));
+    const sill=y+r*.54,hood=mx-34,roof=18;
+    const back=pickup?'Q'+(d+28)+' 20 '+(d+28)+' '+b+' H'+(e-5):
+      'Q'+(d+40)+' 18 '+(glassEnd+10)+' '+(b-9)+' L'+(e-18)+' '+b;
+    const body=metal(roof,sill,['#a8bdcb','#4d6073','#d9e6f0','#839aaf','#33485d','#7e98b2','#223144']);
+    line(`M${n} ${sill-17} L${n+6} ${hy} Q${n+16} ${b+11} ${hood} ${b-3} Q${a-36} 17 ${a} 18 Q${(a+d)/2} 12 ${d} 18 ${back} Q${e} ${b+9} ${e} ${ty+19} L${e-3} ${sill-12} Q${e-43} ${sill} ${rear} ${sill} H${f} Z`,body,'#c9e5ff',2);
+    const glass=metal(25,b,['#536879','#162332','#080e17','#23374b']);
+    const win=`M${hood+21} ${b-6} Q${a-32} 27 ${a+6} 27 L${d-4} 27 Q${d+14} 27 ${glassEnd} ${b-17} Z`;
+    line(win,glass,'#e2ecf6',2);
+    c.save();c.clip(new Path2D(win));
+    const pillar=short?(a+d)/2+24:(a+d)/2-12;
+    line(`M${pillar} 19l-15 ${b} M${a+7} 18L${mx} ${b} M${d-19} 20l23 ${b}`,null,'#0b1421',11);
+    line(`M${a+58} 20l-86 ${b} M${d-51} 15l-77 ${b}`,null,'#ffffff18',28);
+    c.restore();
+    line(`M${n+38} ${hy+4} L${e-36} ${ty+7} M${f} ${sill-10}L${rear} ${sill-13}`,null,'#deefffc4',1.6);
+    const seam='#1a2a3d';
+    for(const x of [mx-21,pillar-12,...(short?[]:[Math.min(glassEnd-14,rear-49)])]){
+      line(`M${x} ${b-9}q-10 38 1 ${sill-b} `,null,seam,1.5);
+      if(x>mx)line(`M${x-37} ${b+12}h24`,null,seam,4);
+    }
+    line(`M${mx} ${my+5}q-24 -4 -14 -16q29 -4 30 13Z`,body,seam);
+    const slim=year>=2018||!year;
+    line(`M${hx-24} ${hy}l${slim?75:43} -9l-12 ${slim?12:22}h-36Z`,classic?'#ffe2aa':'#d5f5ff','#668da4');
+    line(`M${tx+20} ${ty-10}l-57 1l14 13h43Z`,'#e54634','#ffb2a7');
+    line(`M${n+9} ${sill-23}l46 -2l8 11h-52Z`,'#121e2e',seam);
+    for(const x of [f,rear]){
+      c.save();c.translate(x,y);
+      const circle=(size,fill,stroke,width)=>{
+        c.beginPath();c.arc(0,0,r*size,0,2*Math.PI);c.fillStyle=fill;c.fill();
+        if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}
+      };
+      circle(1.07,'#050910','#516272',3);
+      circle(.97,'#0d131d','#293644',4);
+      circle(.76,'#151e29','#a8bccc',3);
+      circle(.55,'#3c4957','#596c81',2);
+      const alloy=metal(-r,r,['#cfe8f9','#63778d','#effaff']);
+      const count=classic?12:slim?10:7;
+      for(let i=0;i<count;i++){
+        c.rotate(2*Math.PI/count);
+        line(`M-6 1 L-4 ${-r*.73} L4 ${-r*.74} L7 1Z`,alloy,'#17212b');
+      }
+      circle(.21,'#253748','#b1c5d7',2);circle(.1,'#91a8c0');c.restore();
+    }
+    return surface;
+  }
   const sheets=new Map();
   const motion=matchMedia('(prefers-reduced-motion:reduce)');
   function loadSheet(id){
@@ -111,21 +271,35 @@
     return sheets.get(id);
   }
   function studio(make,model,year){
-    if(/^(mercedes([ -]?benz)?|benz)$/i.test(make.trim())){
-      make='Mercedes-Benz';
-      const shorthand=model.toLowerCase().replace(/[^a-z0-9]/g,'');
-      model=Object.keys(models[make]).find(name=>name.toLowerCase().replace('-','')===shorthand)||
-        (/^e(clas|klasse|klas|\d{3}.*)?$/.test(shorthand)?'E-Class':model);
+    const identified=identify(make,model);
+    const key=identified.make+' '+identified.model;
+    const productionYear=Number(year)||0;
+    let type=identified.type;
+    if(['BMW X2','BMW X4','BMW X6','Audi Q8','Cupra Tavascan'].includes(key))type='sport';
+    if(key==='Mercedes-Benz A-Class'&&productionYear&&productionYear<2012)type='m';
+    if(key==='BMW Seria 4')type='c';
+    const wagon=/\b(avant|variant|touring|caravan|estate|kombi)\b/i.test(model);
+    if(wagon)type='w';
+    const y=productionYear;
+    let index=specific[key];
+    if(key==='Mercedes-Benz E-Class')index=y&&y<2009?20:y&&y<2016?21:y>=2023?23:22;
+    if(key==='Volkswagen Golf'){
+      const mk=token(model).match(/golf(?:mk)?([4-8])/);
+      const roman=({golfiv:4,golfv:5,golfvi:6,golfvii:7,golfviii:8})[token(model)];
+      const gen=roman|| (mk?Number(mk[1]):!y?7:y<2004?4:y<2009?5:y<2013?6:y<2020?7:8);
+      index=({4:35,5:36,6:37,7:0,8:38})[gen];
     }
-    const key=make+' '+model;
-    const type=models[make]?.[model]||'s';
-    const productionYear=Number(year)||2018;
-    const eClass=key==='Mercedes-Benz E-Class';
-    const exact=eClass?(productionYear<2009?20:productionYear<2016?21:productionYear<2023?22:23):specific[key];
-    const index=exact??(Object.hasOwn(related[make]||{},model)?related[make][model]:undefined)
-      ??(make==='Mercedes-Benz'?22:profiles[type]??profiles.s);
-    const [top,bottom,front,rear,axle,r,hx,hy,tx,ty,mx,my]=poses[index];
-    const [bonnet,glass,roof,tail]=upper[index];
+    if(y){
+      if(key==='Volkswagen Passat'&&y<2015)index=39;
+      if(key==='BMW Seria 3'&&y<2012)index=40;
+      if(key==='BMW Seria 5'&&y<2011)index=41;
+      if(key==='Mercedes-Benz C-Class'&&y<2014)index=42;
+      if(key==='Audi A4'&&y<2016)index=43;
+    }
+    if(!identified.known||wagon||type!==identified.type)index=undefined;
+    const shape=index===undefined?diagramGeometry(key,type,productionYear):null;
+    const [top,bottom,front,rear,axle,r,hx,hy,tx,ty,mx,my]=shape?.pose||poses[index];
+    const [bonnet,glass,roof,tail]=shape?.upper||upper[index];
     const scale=Math.min(2.1,692/(bottom-top));
     const left=(1902-887*scale)/2,base=745-(axle+r)*scale;
     const point=(x,y)=>[left+x*scale,base+y*scale];
@@ -136,11 +310,11 @@
       const j=anchors.findIndex(([v])=>v>=x);
       const [x1,q1]=anchors[Math.max(0,j-1)], [x2,q2]=anchors[j>0?j:1];
       const u=q1+(q2-q1)*(x-x1)/(x2-x1);
-      if(y<=140)return point(index===12?Math.min(u,front+310):u,roof+6);
+      if(y<=140)return point(type==='p'?Math.min(u,front+310):u,roof+6);
       if(y<245){
         if(x<700)return point(mx,glass+5);
         if(x<1500)return point(u,(my+roof)/2);
-        if(index===12)return point(front+365,roof+44);
+        if(type==='p')return point(front+365,roof+44);
         return point(rear+30,tail+14);
       }
       if(x<560&&y<=315)return point(u,bonnet+5);
@@ -150,11 +324,16 @@
       return point(u,axle+(y-595)*(y<595?(axle-my)/297:r/150));
     }
     return {index,top,bottom,front,rear,axle,r,hx,hy,tx,ty,scale,left,base,remap,
-      label:exact===undefined?'body':'model',year:Number(year)||0};
+      label:shape?'body':'model',shape,key,type,year:productionYear,
+      stamp:JSON.stringify([key,type,productionYear,index])};
   }
+  window.vehicleLayout=studio;
   window.drawVehicle=(mount,make,model,year,animate=true)=>{
     const layout=studio(make,model,year);
     const {index,top,bottom,front,rear,axle,r,hx,hy,tx,ty,scale,left,base}=layout;
+    const density=layout.shape?2:1;
+    mount.dataset.vehicle=layout.key;
+    mount.dataset.illustration=layout.label;
     const canvas=document.createElement('canvas');
     canvas.width=1522;canvas.height=662;
     canvas.className='car-illustration';
@@ -174,7 +353,7 @@
         ctx.translate(x,axle);
         ctx.beginPath();ctx.arc(0,0,r*.88,0,Math.PI*2);ctx.clip();
         ctx.rotate(travel/r);
-        ctx.drawImage(img,x-r,axle-r,2*r,2*r,-r,-r,2*r,2*r);
+        ctx.drawImage(img,(x-r)*density,(axle-r)*density,2*r*density,2*r*density,-r,-r,2*r,2*r);
         ctx.restore();
       }
       function softLight(x,y,rx,ry,color,opacity){
@@ -193,7 +372,7 @@
         ctx.save();
         ctx.translate(left+travel*scale,base);ctx.scale(scale,scale);
         ctx.globalCompositeOperation='lighten';
-        ctx.drawImage(img,0,top,887,bottom-top,0,top+settle,887,bottom-top);
+        ctx.drawImage(img,0,top*density,887*density,(bottom-top)*density,0,top+settle,887,bottom-top);
         ctx.globalCompositeOperation='source-over';
         spin(front,travel);spin(rear,travel);
         ctx.globalCompositeOperation='screen';
@@ -212,7 +391,8 @@
       }
       requestAnimationFrame(frame);
     };
-    loadSheet(Math.floor(index/5)).then(draw).catch(()=>{
+    const source=layout.shape?Promise.resolve().then(()=>renderDiagram(layout)):loadSheet(Math.floor(index/5));
+    source.then(draw).catch(()=>{
       if(!canvas.isConnected)return;
       ready();
       mount.textContent=document.documentElement.lang==='en'?'Illustration unavailable':'Ilustrimi nuk u ngarkua';

@@ -185,7 +185,7 @@
   stage.insertBefore(lens,lines);
   const sizes=[17,18,26,14,23,14,12,13,15,24,21,12,22,27,18,16,17,16,14,15,24,16,27,23];
   function internalStructure(){
-    const stamp=view===2?'cabin':String(layout.index);
+    const stamp=view===2?'cabin':layout.stamp;
     if(anatomy.dataset.model===stamp)return;
     anatomy.dataset.model=stamp;
     anatomy.replaceChildren();
@@ -491,7 +491,7 @@
     }
     panel.querySelector('.map-caption span').textContent=cabin
       ?tr('Skemë e kabinës','Cabin layout')
-      :tr('Ilustrim orientues','Reference illustration');
+      :layout.label==='model'?tr('Ilustrim i modelit','Model illustration'):tr('Skemë orientuese e karrocerisë','Body style diagram');
     lines.replaceChildren();stage.querySelectorAll('.map-pin').forEach(pin=>pin.remove());
     list.replaceChildren();showParts(-1);
     pairs=groups.slice(next*8,next*8+8).map(([category,english,parts,box],i)=>{

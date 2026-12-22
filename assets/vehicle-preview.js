@@ -55,8 +55,10 @@
     const spec=generations[normalize(make)]?.[normalize(model)];
     const generation=spec&&y&&+y>=spec[0]&&+y<=spec[4]
       ?spec[6][spec.slice(0,4).filter(start=>+y>=start).length-1]+' · ':'';
-    note.textContent=generation+(english()?'Animated illustration':'Ilustrim i animuar');
-    window.drawVehicle(visual,make,model,y);
+    const layout=window.drawVehicle(visual,make,model,y);
+    note.textContent=generation+(layout.label==='model'
+      ?(english()?'Model illustration · year may vary':'Ilustrim i modelit · viti mund të ndryshojë')
+      :(english()?'Body style diagram':'Skemë orientuese e karrocerisë'));
   }
   let oldMake='',delay;
   function update(){
@@ -68,12 +70,14 @@
     yearField.hidden=service;
     // Numbers such as Peugeot 2008 are model names, not fitment years.
     const exactModel=findMake(brand)?.[1].find(m=>normalize(name)===normalize(m));
-    const dates=exactModel?[]:name.match(years)||[];
+    const numberedModel=findMake(brand)?.[1].find(m=>/^\d{4}$/.test(m)&&name.startsWith(m+' '));
+    const fitment=numberedModel?name.slice(numberedModel.length):name;
+    const dates=exactModel?[]:fitment.match(years)||[];
     year.disabled=service||dates.length>0;
     if(dates.length)year.value=dates.length===1?dates[0]:'';
     if(!name)year.value='';
     if(service||!name||!brand)return render(seller);
-    render(seller,brand,exactModel||name.replace(years,'').replace(/[,·– -]+$/,'').trim(),year.value);
+    render(seller,brand,exactModel||numberedModel||name.replace(years,'').replace(/[,·– -]+$/,'').trim(),year.value);
   }
   make.addEventListener('input',()=>{
     if(normalize(oldMake)!==normalize(make.value)){model.value='';year.value=''}

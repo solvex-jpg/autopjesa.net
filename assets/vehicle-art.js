@@ -65,6 +65,11 @@
     [768,1076,174,680,997,62,82,930,826,907,342,865],
     [1110,1415,168,685,1336,63,79,1265,829,1245,341,1206],
     [1455,1754,159,691,1674,63,73,1608,828,1585,332,1547],
+    [33,337,210,724,260,63,99,195,805,150,364,131],
+    [346,673,206,726,597,65,96,524,816,474,337,450],
+    [681,1020,187,712,944,69,81,848,822,816,338,787],
+    [1027,1356,169,697,1288,56,82,1200,835,1178,273,1144],
+    [1371,1763,156,702,1695,51,71,1601,844,1595,204,1536],
     [35,355,215,702,271,62,104,202,802,167,361,140],
     [382,696,192,682,611,61,86,543,822,514,328,478],
     [718,1039,212,702,954,61,94,881,790,844,340,825],
@@ -80,11 +85,11 @@
     [721,1034,187,684,953,62,96,880,815,859,351,825],
     [1060,1370,197,694,1286,62,87,1218,820,1193,354,1155],
     [1412,1732,190,679,1646,63,88,1573,808,1549,320,1515],
-    [33,337,210,724,260,63,99,195,805,150,364,131],
-    [346,673,206,726,597,65,96,524,816,474,337,450],
-    [681,1020,187,712,944,69,81,848,822,816,338,787],
-    [1027,1356,169,697,1288,56,82,1200,835,1178,273,1144],
-    [1371,1763,156,702,1695,51,71,1601,844,1595,204,1536]
+    // The first three Golf generations use the square studio sheet.
+    ...[[0,448,279,1025,354,92,83,243,1175,239,571,141],
+        [437,866,275,1025,774,91,78,652,1166,605,495,560],
+        [851,1254,282,1002,1172,82,87,1063,1162,1025,478,978]]
+      .map(row=>row.map(v=>v*887/1254))
   ];
   // Actual upper silhouettes: bonnet, windscreen, roof and rear glass.
   const upper=[
@@ -99,7 +104,8 @@
     [1144,1075,1037,1038],[1545,1474,1389,1387],
     [146,100,61,78],[485,445,403,446],[826,786,742,763],[1164,1112,1073,1096],[1543,1495,1418,1429],
     [169,124,76,90],[505,456,413,428],[844,795,751,767],[1187,1148,1098,1111],[1530,1488,1448,1488],
-    [154,107,71,106],[486,450,407,451],[824,784,743,786],[1166,1122,1085,1124],[1522,1484,1438,1480]
+    [154,107,71,106],[486,450,407,451],[824,784,743,786],[1166,1122,1085,1124],[1522,1484,1438,1480],
+    ...[[153,85,10,31],[576,515,440,455],[984,922,853,866]].map(row=>row.map(v=>v*887/1254))
   ];
   const specific={
     'Audi A3':30,'Skoda Octavia':31,'Opel Astra':32,'BMW X3':33,'Volkswagen Caddy':34,'Skoda Superb':44,
@@ -113,6 +119,11 @@
   };
   const token=value=>String(value??'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
   const brands=new Map(Object.keys(models).map(make=>[token(make),make]));
+  window.golfGeneration=value=>{
+    const match=String(value).match(/golf[\s-]*(?:mk[\s-]*)?(viii|vii|vi|iv|v|iii|ii|i|[1-8])(?!\d|[.,]\d|[a-z])/i);
+    if(!match)return 0;
+    return Number(match[1])||['','I','II','III','IV','V','VI','VII','VIII'].indexOf(match[1].toUpperCase());
+  };
   function identify(make,model){
     const alias={vw:'volkswagen',mercedes:'mercedesbenz',benz:'mercedesbenz',mb:'mercedesbenz'};
     const brand=alias[token(make)]||token(make);
@@ -125,7 +136,7 @@
       if(series)code=series[1]+'class';
       code=code.replace(/^(gl[abces]|cla|cls|eqc)\d{3}.*$/,'$1');
     }
-    if(make==='Volkswagen')code=code.replace(/^vw/,'').replace(/^golf(iv|viii|vii|vi|v)$/,'golf');
+    if(make==='Volkswagen')code=code.replace(/^vw/,'').replace(/^golf(i{1,3}|iv|viii|vii|vi|v)$/,'golf');
     if(make==='BMW'){
       code=code.replace(/^(?:serie|series|seria)([1-7])$/,'seria$1')
         .replace(/^([1-7])(?:series|er|\d\d[di].*)?$/,'seria$1');
@@ -272,7 +283,7 @@
   }
   function studio(make,model,year){
     const identified=identify(make,model);
-    const key=identified.make+' '+identified.model;
+    let key=identified.make+' '+identified.model;
     const productionYear=Number(year)||0;
     let type=identified.type;
     if(['BMW X2','BMW X4','BMW X6','Audi Q8','Cupra Tavascan'].includes(key))type='sport';
@@ -284,10 +295,10 @@
     let index=specific[key];
     if(key==='Mercedes-Benz E-Class')index=y&&y<2009?20:y&&y<2016?21:y>=2023?23:22;
     if(key==='Volkswagen Golf'){
-      const mk=token(model).match(/golf(?:mk)?([4-8])/);
-      const roman=({golfiv:4,golfv:5,golfvi:6,golfvii:7,golfviii:8})[token(model)];
-      const gen=roman|| (mk?Number(mk[1]):!y?7:y<2004?4:y<2009?5:y<2013?6:y<2020?7:8);
-      index=({4:35,5:36,6:37,7:0,8:38})[gen];
+      const explicit=window.golfGeneration(model);
+      const gen=explicit||(!y?7:y<1984?1:y<1992?2:y<1998?3:y<2004?4:y<2009?5:y<2013?6:y<2020?7:8);
+      index=[null,45,46,47,35,36,37,0,38][gen];
+      if(explicit)key+=' '+gen;
     }
     if(y){
       if(key==='Volkswagen Passat'&&y<2015)index=39;
@@ -331,7 +342,7 @@
   window.drawVehicle=(mount,make,model,year,animate=true)=>{
     const layout=studio(make,model,year);
     const {index,top,bottom,front,rear,axle,r,hx,hy,tx,ty,scale,left,base}=layout;
-    const density=layout.shape?2:1;
+    const density=layout.shape?2:index>=45?1254/887:1;
     mount.dataset.vehicle=layout.key;
     mount.dataset.illustration=layout.label;
     const canvas=document.createElement('canvas');
@@ -371,9 +382,19 @@
         ctx.fillStyle='#090c11';ctx.fillRect(0,0,1902,827);
         ctx.save();
         ctx.translate(left+travel*scale,base);ctx.scale(scale,scale);
+        ctx.save();
+        if(index>=45){
+          // Isolate the adjacent roof and tyres where the sheet rows overlap.
+          const cut=index===45?[[0,0],[1254,0],[1254,448],[910,448],[870,430],[415,430],[390,448],[0,448]]:
+            index===46?[[0,451],[390,451],[430,437],[880,437],[910,451],[1254,451],[1254,866],[910,866],[875,845],[410,845],[380,866],[0,866]]:
+            [[0,868],[395,868],[430,851],[878,851],[915,868],[1254,868],[1254,1254],[0,1254]];
+          ctx.beginPath();
+          for(const [x,y] of cut)ctx.lineTo(x/density,y/density+settle);
+          ctx.closePath();ctx.clip();
+        }
         ctx.globalCompositeOperation='lighten';
         ctx.drawImage(img,0,top*density,887*density,(bottom-top)*density,0,top+settle,887,bottom-top);
-        ctx.globalCompositeOperation='source-over';
+        ctx.restore();
         spin(front,travel);spin(rear,travel);
         ctx.globalCompositeOperation='screen';
         const light=Math.min(1,Math.max(0,(t-.72)*5));

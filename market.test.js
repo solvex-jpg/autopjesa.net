@@ -339,8 +339,9 @@ test('All selectable vehicles resolve without borrowing another model illustrati
       const car=layout(make,model,y);
       assert.equal(car.key,make+' '+model);
       if(car.label==='model'){
-        assert.equal(sprites.get(car.index)||car.key,car.key);
-        sprites.set(car.index,car.key);
+        const family=car.key.replace(/^Volkswagen Golf [1-8]$/,"Volkswagen Golf");
+        assert.equal(sprites.get(car.index)||family,family);
+        sprites.set(car.index,family);
       }else assert.equal(car.index,undefined);
       for(const x of [145,391,667,1505,1765]){
         const [a,b]=car.remap(x,427);
@@ -358,7 +359,20 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   assert.equal(layout('Audi','A3').index,30);
   assert.equal(layout('Mercedes','C 220',2011).index,42);
   assert.equal(layout('Audi','A4',2010).index,43);
-  assert.equal(sprites.size,45);
+  assert.equal(sprites.size,48);
+  assert.deepEqual(Array.from({length:8},(_,i)=>layout('VW','Golf '+(i+1),2018).index),[45,46,47,35,36,37,0,38]);
+  assert.equal(scope.window.golfGeneration('Golf 1.9 TDI'),0);
+  assert.equal(scope.window.golfGeneration('Golf 6, 2009–2012'),6);
+  assert.equal(layout('VW','Golf II').index,46);
+  assert.deepEqual([4,5,6,7,8].map(n=>layout('VW','Golf '+n).front),[222,216,213,200,205]);
+  const app=read('app.js');
+  vm.runInNewContext(app.slice(app.indexOf('function normalize(s='),app.indexOf('const businessPromotionStorage')),scope);
+  for(let n=1;n<=8;n++){
+    scope.vehicleFilter={make:'Volkswagen',model:'Golf '+n};
+    assert.ok(catalogue.Volkswagen.includes(scope.vehicleFilter.model));
+    for(let m=1;m<=8;m++)assert.equal(scope.compatibleWithVehicle({make:'VW',model:'Golf '+m}),m===n);
+    assert.equal(scope.compatibleWithVehicle({make:'VW',model:'Golf 1.9 TDI'}),false);
+  }
   for(const index of sprites.keys())assert.ok(fs.existsSync(path.join(__dirname,'assets','studio-'+Math.floor(index/5)+'.png')));
   assert.equal(layout('Audi','A4 Avant').type,'w');
   assert.equal(layout('Toyota','Unknown').index,undefined);

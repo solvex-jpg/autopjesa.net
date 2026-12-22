@@ -1,4 +1,5 @@
 'use strict';
+const {canViewReports,customerReport}=require('./reports-api');
 const {randomUUID}=require('node:crypto');
 const {current}=require('./events-api');
 const {allowsInventoryChange}=require('./buyer-tools-api');
@@ -77,6 +78,12 @@ function handle(ctx){
     notify(user(slot.customer).email,(body.status==='accepted'?'Termini u pranua':'Termini u refuzua')+' · '+slot.date+' '+slot.time);
     return save();
   }
+  const reports=!me.blocked && (admin || canViewReports(me));
+  if(path==='/reports'){
+    if(!reports)return fail('Pa qasje.',403);
+    if(!get)return fail('Vetëm për lexim.',405);
+    return send(200,customerReport(users,state,readOrders(),now));
+  }
   if(path==='/admin'){
     if(!admin)return fail('Pa qasje.',403);
     if(get)return send(200,{
@@ -107,7 +114,7 @@ function handle(ctx){
   if(path==='/mine'&&get){
     const own=orders.filter(o=>o.buyerEmail===email);
     const products=state.listings.filter(x=>x.status!=='sold'&&byEmail(x.email)&&access(byEmail(x.email).id,'stock'));
-    return send(200,{admin,points:points(state,email),business:me.accountType==='business',
+    return send(200,{admin,reports,points:points(state,email),business:me.accountType==='business',
       purchases:own.flatMap(o=>o.items.map(x=>({orderId:o.id,id:x.listingId,title:x.title,completed:completed(o,x.sellerEmail)}))),
       staff:shop.staff.filter(x=>x.owner===me.id).map(x=>({...x,name:user(x.member)?.username})),
       stock:products.map(x=>({id:x.id,title:x.title,quantity:x.quantity??1,code:shop.codes.find(c=>c.id===x.id&&c.owner===byEmail(x.email).id)?.code||''})),

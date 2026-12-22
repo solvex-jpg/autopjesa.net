@@ -1122,6 +1122,12 @@ async function handleApi(request, response, url) {
       const state = readAppState();
       state.listings = state.listings.map(item => item.email === email ? { ...item, email: newEmail, seller: name } : item);
       for(const seller of state.sellerTools||[])for(const coupon of seller.coupons||[])if(coupon.customer===email)coupon.customer=newEmail;
+      for (const promo of state.listingPromotions || []) if (promo.sellerEmail === email) promo.sellerEmail = newEmail;
+      const payments = readOrders();
+      if (payments.some(order => order.sellerEmail === email)) {
+        for (const order of payments) if (order.sellerEmail === email) order.sellerEmail = newEmail;
+        writeOrders(payments);
+      }
       migrateInsights(state, email, newEmail);
       migrateMedia(state, email, newEmail);
       for (const wanted of state.wantedRequests) {
@@ -1185,6 +1191,7 @@ async function handleApi(request, response, url) {
     const order = {
       id,
       reference: `AP-${id.slice(0, 10).toUpperCase()}`,
+      test: process.env.PAYMENT_TEST === '1',
       clientToken: crypto.randomBytes(24).toString('base64url'),
       sellerEmail,
       sellerName: String(account.businessName || account.name).slice(0, 120),

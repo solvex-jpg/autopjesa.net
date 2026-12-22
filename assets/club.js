@@ -124,11 +124,51 @@
     }
     draw();
   }
+  function drawReports(root,{rows,generatedAt}){
+    const paid=rows.filter(r=>r.paid).length;
+    const total=k=>rows.reduce((n,r)=>n+r[k],0);
+    const metrics=[
+      [tr('Klientë','Customers'),rows.length],
+      [tr('Postime','Listings'),total('posts')],
+      [tr('Me pagesë','Paid'),paid],
+      [tr('Pa pagesë','Free'),rows.length-paid]
+    ];
+    const label=tr('Kërko emrin ose @username','Search name or @username');
+    root.innerHTML='<div class="report-stats">'+metrics.map(([label,n])=>'<div>'+label+'<strong>'+n+'</strong></div>').join('')+'</div>'+
+      '<small>'+tr('Me pagesë përfshin pakot, reklamat dhe promovimet aktive të paguara.','Paid includes active paid packages, ads and promotions.')+'</small>'+
+      '<div class="report-filters"><input type="search" aria-label="'+label+'" placeholder="'+label+'"><select aria-label="'+tr('Pagesa','Payment')+'">'+
+      [tr('Të gjithë','Everyone'),metrics[2][0],metrics[3][0],tr('Biznese','Businesses'),tr('Privatë','Individuals')].map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')+
+      '</select><button type="button" data-tab="reports">'+tr('Rifresko','Refresh')+'</button></div>'+
+      '<small aria-live="polite"></small><div class="report-table"><table><thead><tr>'+
+      [tr('Klienti','Customer'),metrics[1][0],tr('Statusi dhe afati','Status and expiry')].map(v=>'<th>'+v+'</th>').join('')+
+      '</tr></thead><tbody></tbody></table></div>';
+    const search=root.querySelector('input'),filter=root.querySelector('select');
+    const date=t=>new Date(t).toLocaleDateString('en-GB',{timeZone:'Europe/Belgrade'});
+    rows.sort((a,b)=>b.posts-a.posts||String(a.username).localeCompare(b.username));
+    function render(){
+      const query=search.value.trim().toLowerCase();
+      const found=rows.filter(r=>[true,r.paid,!r.paid,r.business,!r.business][filter.value] &&
+        (r.name+' @'+r.username).toLowerCase().includes(query));
+      root.querySelector('[aria-live]').textContent=found.length+' / '+rows.length+' · '+tr('Përditësuar më ','Updated ')+date(generatedAt)+' '+new Date(generatedAt).toLocaleTimeString();
+      root.querySelector('tbody').innerHTML=found.map(r=>{
+        const details=r.plans.map(p=>safe(p.plan)+' · '+date(p.expiresAt));
+        if(r.promoted)details.push(r.promoted+tr(' të promovuara',' promoted'));
+        if(!r.paid&&r.expired)details.push(tr('Ka skaduar','Expired'));
+        if(r.pending)details.push(tr('Pagesë në pritje','Payment pending'));
+        return '<tr><td><strong>'+safe(r.name)+'</strong><small>@'+safe(r.username)+' · '+(r.business?tr('Biznes','Business'):tr('Privat','Individual'))+(r.blocked?tr(' · Bllokuar',' · Blocked'):'')+'</small></td>'+
+          '<td><strong>'+r.posts+'</strong><small>'+r.active+tr(' aktive · ',' active · ')+r.sold+tr(' të shitura',' sold')+(r.hidden?' · '+r.hidden+tr(' të fshehura',' hidden'):'')+'</small></td>'+
+          '<td><span data-paid="'+r.paid+'">'+metrics[r.paid?2:3][0]+'</span>'+details.map(v=>'<small>'+v+'</small>').join('')+'</td></tr>';
+      }).join('')||'<tr><td colspan="3">'+tr('Nuk u gjet asnjë klient.','No customers found.')+'</td></tr>';
+    }
+    search.oninput=filter.onchange=render;
+    render();
+  }
   menu.onclick=async()=>{
     el('account-menu').hidden=true;
     const {d,box}=dialog(tr('Qendra ime','My dashboard'));
     let tab='orders',data,admin;
     const sections={
+      reports:[tr('Admin · Klientët','Admin · Customers'),()=> ''],
       orders:['Blerjet',()=>'<div class="club-points"><b>'+data.points+' pikë</b><small>10 pikë për çdo porosi të përfunduar</small></div>'+
         (data.purchases.map((p,i)=>'<article><strong>'+safe(p.title)+'</strong><small>Porosia '+safe(p.orderId.slice(0,8))+'</small>'+
         (p.completed?btn('review',i,'Komento me foto'):'')+btn('complaint',i,'Hap ankesë')+'</article>').join('')||'Ende pa blerje.')],
@@ -156,9 +196,14 @@
     async function show(){
       data=await request('/mine');
       if(tab==='admin')admin=await request('/admin');
-      const keys=Object.keys(sections).filter(k=>k==='admin'?data.admin:['staff','ads'].includes(k)?data.business:true);
+      const keys=Object.keys(sections).filter(k=>k==='reports'?data.reports:k==='admin'?data.admin:['staff','ads'].includes(k)?data.business:true);
       if(!keys.includes(tab))tab='orders';
       box.innerHTML='<nav>'+keys.map(k=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+sections[k][0]+'</button>').join('')+'</nav><small role="status"></small><div class="club-page">'+sections[tab][1]()+'</div>';
+      if(tab==='reports'){
+        const root=box.querySelector('.club-page');
+        root.textContent=tr('Po ngarkohen klientët…','Loading customers…');
+        drawReports(root,await request('/reports'));
+      }
       if(tab==='calendar')drawCalendar(box.querySelector('.club-page'),data.slots);
       if(tab==='stock'&&data.stock.length){
         const f=box.querySelector('form').elements;

@@ -35,3 +35,22 @@ dialog.ap-panel.club{width:min(720px,95vw)}
 #location-modal #location-form-note[data-live],#account-settings-modal #profile-location-status[data-live]{font-variant-numeric:tabular-nums;font-weight:700}
 .location-map-actions button[aria-pressed=true]{background:#20212c;color:#fff;border:1px solid #ffba75}
 #location-modal #location-later{font-size:14px;padding:8px;color:var(--text)}
+.club .report-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.club .report-stats>div{padding:15px;border-radius:14px;background:#20212c;color:#fff6e8;font-size:13px;font-weight:650}
+.club .report-stats strong{display:block;font-size:28px;line-height:1.35;color:#fff}
+.club .report-stats>div:nth-child(3) strong{color:#8aefc0}
+.club .report-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.club .report-filters input{flex:1 1 200px;min-width:0}
+.club .report-filters :is(input,select){width:auto;padding:11px;border-radius:11px;background:var(--surface);color:var(--text);border:1px solid var(--stroke)}
+.club .report-table{overflow:auto;max-height:50vh;border:1px solid var(--stroke);border-radius:14px}
+.club .report-table table{width:100%;border-collapse:collapse;font-size:14px;text-align:left;color:var(--text)}
+.club .report-table :is(th,td){padding:13px 10px;text-align:left;border-bottom:1px solid var(--stroke)}
+.club .report-table th{position:sticky;top:0;background:var(--surface-soft);font-size:12px}
+.club .report-table small{display:block;margin-top:5px;line-height:1.45;color:inherit}
+.club .report-table [data-paid]{display:inline-block;border-radius:12px;padding:4px 8px;font-size:12px;font-weight:750;background:#eaedf4;color:#323849}
+.club .report-table [data-paid=true]{background:#d4f8e7;color:#075637}
+@media(max-width:580px){
+.club .report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.club .report-filters input{flex-basis:100%}
+.club .report-table :is(th,td){padding:10px 5px;font-size:12px}
+}

@@ -211,6 +211,23 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await call('Business','club/ad',{title:'Auto Garage',photo:frame,plan:'vip'});
   await call('Business','club/cover',{photo:frame});
   assert.equal((await call('Guest','seller-tools/shop?username=garage')).cover,frame);
+  await call('Guest','club/reports',undefined,401);
+  await call('Buyer','club/reports',undefined,403);
+  const originalReports=process.env.AUTOPJESA_REPORT_IDS;
+  try {
+    process.env.AUTOPJESA_REPORT_IDS=business.user.id;
+    assert.equal((await call('Business','club/mine')).reports,true);
+    const report=await call('Business','club/reports');
+    assert.ok(report.rows.length>=4);
+    assert.ok(report.rows.some(row=>row.name==='Garage'&&row.business));
+    assert.ok(report.rows.every(row=>!('email' in row)&&!('passwordHash' in row)&&!('phone' in row)));
+    await call('Business','club/reports',{},405);
+    await call('Business','club/admin',undefined,403);
+    await call('Buyer','club/reports',undefined,403);
+  }finally{
+    if(originalReports===undefined)delete process.env.AUTOPJESA_REPORT_IDS;
+    else process.env.AUTOPJESA_REPORT_IDS=originalReports;
+  }
   const prev=process.env.AUTOPJESA_ADMIN_IDS;
   try{
     process.env.AUTOPJESA_ADMIN_IDS=business.user.id;
@@ -265,4 +282,21 @@ test('Existing accounts get stable and unique public names',()=>{
   users[0].name='Renamed';
   assert.equal(assign(users),false);
   assert.equal(users[0].username,'qendrim');
+});
+
+test('Customer report separates paid plans, promotions, expired, test and pending payments',()=>{
+  const {customerReport}=require('./reports-api');
+  const now=Date.now(), users=['shop','free','ad','test'].map(email=>({email,username:email}));
+  const order={status:'paid',test:false,paidAt:now-1000,durationDays:7,amountCents:700,plan:'plus'};
+  const listings=[{email:'ad',id:'1'},{email:'shop',id:'2',status:'sold'},{email:'shop',id:'3',adminHidden:true}];
+  const listingPromotions=[{sellerEmail:'ad',listingId:'1',startsAt:now-1000,expiresAt:now+1000,status:'paid'}];
+  const {rows}=customerReport(users,{listings,listingPromotions},[
+    {...order,sellerEmail:'shop'},{...order,sellerEmail:'free',paidAt:now-7*86400000},
+    {...order,sellerEmail:'free',status:'pending'},{...order,sellerEmail:'test',test:true}
+  ],now);
+  assert.deepEqual(rows.map(r=>r.paid),[true,false,true,false]);
+  assert.deepEqual(rows.map(r=>r.posts),[2,0,1,0]);
+  assert.deepEqual(rows.map(r=>r.active),[0,0,1,0]);
+  assert.equal(rows[1].expired&&rows[1].pending,true);
+  assert.equal(rows[2].promoted,1);
 });

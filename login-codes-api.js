@@ -4,6 +4,8 @@
 // One active challenge per account. Neither the code nor the proof token
 // is stored in the account, a log, a URL or the browser's persistent storage.
 const { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { isAbsolute } = require('node:path');
 const ttl = 5 * 60_000;
 const cooldown = 60_000;
 const windowMs = 15 * 60_000;
@@ -20,10 +22,20 @@ const actions = {
   disable: 'çaktivizimin e verifikimit me dy hapa'
 };
 
-async function send(email, code, action) {
+// A private file outside the web root can provide the credential on a VPS.
+// Never fall back to a different key if a configured file becomes unavailable.
+function deliveryKey() {
+  const path = process.env.BREVO_API_KEY_FILE;
+  if (!path) return process.env.BREVO_API_KEY?.trim();
+  if (!isAbsolute(path)) return;
+  try { return readFileSync(path, 'utf8').trim(); }
+  catch { return; }
+}
+
+async function send(email, code, action, key) {
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
-    headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
       sender: { name: 'Autopjesa.net', email: 'noreply@autopjesa.net' },
       to: [{ email }], subject: 'Autopjesa.net — Kodi për ' + actions[action],
@@ -92,7 +104,8 @@ async function step(store, account, action, body, binding = '') {
       return null;
     }
   } else if (body.resend || body.code !== undefined) return expired();
-  if (!process.env.BREVO_API_KEY?.trim()) return unavailable();
+  const apiKey = deliveryKey();
+  if (!apiKey) return unavailable();
   if (window.failed >= limit || window.sent >= limit) return limited();
   if (state.sentAt + cooldown > now) {
     const seconds = Math.ceil((state.sentAt + cooldown - now)/1000);
@@ -103,7 +116,7 @@ async function step(store, account, action, body, binding = '') {
   const next = {...window, sent:window.sent+1, sentAt:now, scope, proof:digest(proof),
     tag:tag(proof, code), until:now+ttl, tries:token ? state.tries : 0};
   if (!await save(next)) return busy();
-  try { await send(email, code, action); }
+  try { await send(email, code, action, apiKey); }
   catch {
     // A failed resend must not invalidate a previously delivered code.
     const current = await store.getWithMetadata(key,{type:'json'});

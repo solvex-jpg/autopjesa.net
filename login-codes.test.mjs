@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,copyFileSync,readdirSync,mkdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,copyFileSync,readdirSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Server} from 'node:http';
@@ -11,10 +11,14 @@ import codes from './login-codes-api.js';
 function isolatedMail(t) {
   const mail = [];
   const originalKey = process.env.BREVO_API_KEY;
+  const originalFile = process.env.BREVO_API_KEY_FILE;
+  delete process.env.BREVO_API_KEY_FILE;
   process.env.BREVO_API_KEY = 'only-for-mocked-mail';
   t.after(() => {
     if (originalKey === undefined) delete process.env.BREVO_API_KEY;
     else process.env.BREVO_API_KEY = originalKey;
+    if (originalFile === undefined) delete process.env.BREVO_API_KEY_FILE;
+    else process.env.BREVO_API_KEY_FILE = originalFile;
   });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url !== 'https://api.brevo.com/v3/smtp/email' || options.headers['api-key'] !== 'only-for-mocked-mail')
@@ -25,6 +29,23 @@ function isolatedMail(t) {
   });
   return mail;
 }
+
+test('Private mail credential file must be readable and never reaches the client',async t=>{
+  const mail=isolatedMail(t);
+  const dir=mkdtempSync(join(tmpdir(),'ap-mail-'));
+  t.after(()=>rmSync(dir,{force:true,recursive:true}));
+  const user={id:'test',email:'buyer@example.test',twoFactor:true};
+  const run=()=>codes.authorize(codes.memoryStore(),user,{password:'test'},null,()=>true);
+  process.env.BREVO_API_KEY_FILE=join(dir,'brevo.key');
+  assert.equal((await run()).status,503);
+  assert.equal(mail.length,0);
+  delete process.env.BREVO_API_KEY;
+  writeFileSync(process.env.BREVO_API_KEY_FILE,'only-for-mocked-mail\n',{mode:0o600});
+  const response=await run();
+  assert.equal(response.status,202);
+  assert.equal(mail.length,1);
+  assert.ok(!JSON.stringify([response,mail]).includes('only-for-mocked-mail'));
+});
 
 function blobStore() {
   const values = new Map(); let counter = 0;

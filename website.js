@@ -152,7 +152,12 @@ openDetail = function (id) {
     return new Set(Array.isArray(stored) ? stored : []);
   }
   let favorites = savedParts();
-  let garage = readSetting(garageKey, null);
+  const garageListKey=()=>garageKey+':cars:'+savedKey;
+  function readCars(){
+    const old=readSetting(garageKey,null), cars=readSetting(garageListKey(),old?[old]:[]);
+    return Array.isArray(cars)?cars.filter(c=>c?.make&&c.model):[];
+  }
+  let cars=readCars(), garage=cars[0];
   const comparison = new Set();
   const toolbar = document.createElement('section');
   toolbar.className = 'site-garage';
@@ -160,6 +165,16 @@ openDetail = function (id) {
   finder.before(toolbar);
   document.querySelector('.hero').after(finder);
   const summary = toolbar.querySelector('.site-garage-summary');
+  const picker=document.createElement('select');
+  picker.setAttribute('aria-label','Garazhi im');
+  const removeCar=document.createElement('button');
+  removeCar.type='button';removeCar.textContent='Hiq makinën';
+  summary.after(picker,removeCar);
+  picker.onchange=()=>{garage=cars[Number(picker.value)];refresh()};
+  removeCar.onclick=()=>{
+    const rest=cars.filter(c=>c!==garage);
+    if(saveSetting(garageListKey(),rest)){cars=rest;garage=cars[0];refresh()}
+  };
   const action = key => toolbar.querySelector('[data-action="' + key + '"]');
   const dialog = document.createElement('dialog');
   dialog.className = 'site-parts-dialog';
@@ -171,13 +186,16 @@ openDetail = function (id) {
 
   const available = id => listings.find(part => part.id === id && part.status !== 'sold');
   function refresh() {
+    picker.hidden=!cars.length;removeCar.hidden=!cars.length;
+    picker.replaceChildren(...cars.map((c,i)=>new Option([c.make,c.model,c.year].filter(Boolean).join(' · '),String(i),false,c===garage)));
+    summary.hidden=!!cars.length;
     summary.textContent = garage?.make && garage?.model
       ? [garage.make, garage.model, garage.year].filter(Boolean).join(' · ')
       : 'Ruaje makinën për kërkimin e radhës.';
     action('apply').disabled = !garage?.make || !garage?.model;
     action('saved').textContent = '♡ Të ruajturat (' + Array.from(favorites).filter(available).length + ')';
-    action('compare').textContent = 'Krahaso (' + comparison.size + '/2)';
-    action('compare').disabled = comparison.size !== 2;
+    action('compare').textContent = 'Krahaso (' + comparison.size + '/3)';
+    action('compare').disabled = comparison.size < 2;
     for (const button of grid.querySelectorAll('[data-fav]')) {
       const selected = favorites.has(button.dataset.fav);
       button.classList.toggle('liked', selected);
@@ -202,7 +220,7 @@ openDetail = function (id) {
               if (match) { comparison.add(match.id); toast('U shtuan dy pjesë me të njëjtin kod OEM.'); }
             }
           }
-          else if (comparison.size < 2) comparison.add(id);
+          else if (comparison.size < 3) comparison.add(id);
           else { toast('Hiq njërën pjesë për të shtuar një tjetër.'); return; }
           refresh();
         });
@@ -230,7 +248,8 @@ openDetail = function (id) {
   action('save').addEventListener('click', () => {
     if (!make.value || !model.value) { toast('Zgjidh markën dhe modelin e makinës.'); make.focus(); return; }
     const next = {make:make.value, model:model.value, year:year.value};
-    if (saveSetting(garageKey, next)) { garage = next; refresh(); toast('Makina u ruajt.'); }
+    const updated=[next,...cars.filter(c=>c.make!==next.make||c.model!==next.model||c.year!==next.year)];
+    if (saveSetting(garageListKey(), updated)) { cars=updated;garage = next; refresh(); toast('Makina u ruajt.'); }
   });
   action('apply').addEventListener('click', () => {
     make.value = garage.make;
@@ -272,7 +291,7 @@ openDetail = function (id) {
   action('saved').addEventListener('click', showSaved);
   action('compare').addEventListener('click', () => {
     const parts = Array.from(comparison, available).filter(Boolean);
-    if (parts.length !== 2) {
+    if (parts.length < 2) {
       for (const id of comparison) if (!available(id)) comparison.delete(id);
       refresh();
       toast('Njëra pjesë nuk është më në dispozicion.');
@@ -294,6 +313,9 @@ openDetail = function (id) {
       '</tr></thead><tbody>' + rows.map(([label, value]) => '<tr><th scope="row">' + safe(label) + '</th>' +
         parts.map(part => '<td>' + safe(value(part) || '—') + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
     const table = dialogContent.querySelector('table');
+    const wrap=document.createElement('div');
+    wrap.style.overflowX='auto';table.before(wrap);wrap.append(table);
+    if(parts.length===3)table.style.minWidth='600px';
     const costRows = ['Marrja', 'Montimi', 'Totali për 1 copë'].map((label, index) => {
       const row = table.tBodies[0].insertRow(index + 2);
       const header = document.createElement('th');
@@ -356,6 +378,7 @@ openDetail = function (id) {
     const nextKey = favoriteKey();
     if (nextKey === savedKey) return;
     savedKey = nextKey;
+    cars=readCars();garage=cars[0];
     favorites = savedParts();
     comparison.clear();
     if (dialog.open) dialog.close();

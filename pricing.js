@@ -84,10 +84,19 @@
   }
 
   function renderHistory(container, data, item) {
-    const points = data.points.filter(point => Number.isFinite(point.price));
+    const days=data.days||90,cutoff=Date.now()-days*86400000;
+    const history=data.points.filter(point=>Number.isFinite(point.price));
+    const points=history.filter(point=>point.at>=cutoff);
+    const prior=history.filter(p=>p.at<cutoff).at(-1);
+    if(prior)points.unshift({...prior,at:cutoff});
     const details = node('details', null, 'pricing-history');
     const summary = node('summary', 'Historiku i çmimit');
     details.append(summary);
+    details.open=!!data.days;
+    const range=node('select');range.setAttribute('aria-label','Periudha');
+    for(const n of [30,90,365])range.add(new Option(n+' ditë',String(n),false,n===days));
+    range.onchange=()=>renderHistory(container,{...data,days:Number(range.value)},item);
+    details.append(range);
     if (points.length > 1) {
       const change = points.at(-1).price - points[0].price;
       const label = node('span', (change > 0 ? '+' : '') + fmt(change));

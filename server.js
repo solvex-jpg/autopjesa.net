@@ -21,11 +21,12 @@ loadEnvFile();
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const PRICE_EUR = {
+  banner:{7:14.99}, vip:{7:34.99},
   plus: { 7: 6.99, 14: 10.99, 21: 15.49, 30: 19.99 },
   premium: { 7: 17.99, 14: 29.99, 21: 39.99, 30: 49.99 },
   elite: { 7: 34.99, 14: 59.99, 21: 79.99, 30: 99.99 },
 };
-const POST_LIMIT = { plus: 30, premium: 50, elite: 100 };
+const POST_LIMIT = { banner:0, vip:0, plus: 30, premium: 50, elite: 100 };
 
 function loadEnvFile() {
   try {
@@ -57,9 +58,11 @@ function writeOrders(orders) {
   fs.renameSync(temporary, DATA_FILE);
 }
 
+const usernames = require('./usernames-api');
 function readAccounts() {
   try {
     const value = JSON.parse(fs.readFileSync(ACCOUNT_FILE, 'utf8'));
+    if (Array.isArray(value) && usernames.assign(value)) writeAccounts(value);
     return Array.isArray(value) ? value : [];
   } catch (error) {
     if (error.code === 'ENOENT') return [];
@@ -75,7 +78,7 @@ function writeAccounts(accounts) {
 }
 
 function publicAccount(account) {
-  const { passwordSalt, passwordHash, ...safeAccount } = account;
+  const { passwordSalt, passwordHash, invitedBy, ...safeAccount } = account;
   return safeAccount;
 }
 
@@ -129,18 +132,7 @@ function readAppState() {
   }
 }
 
-function validatedImageData(value, maxBytes = 1_500_000) {
-  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(value || ''));
-  if (!match) return null;
-  try {
-    const bytes = Buffer.from(match[2], 'base64');
-    if (bytes.length > maxBytes) return null;
-    const valid = match[1] === 'jpeg' ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-      : match[1] === 'png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-      : bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP';
-    return valid ? String(value) : null;
-  } catch { return null; }
-}
+const {validatedImageData} = require('./image-api');
 
 function activeStoryPackage(email, now = Date.now()) {
   return readOrders().filter(order => order.sellerEmail === email && order.status === 'paid' && ['premium','elite'].includes(order.plan))
@@ -170,6 +162,9 @@ function notifySubscribers(state, sellerEmail, event, { includeWatchers = false,
     for (const watch of state.listingWatches) {
       if (watch.listingId === event.listing_id) recipients.add(watch.userEmail);
     }
+  }
+  if(event.type==='discount')for(const row of state.favoriteAlerts||[]){
+    if(row.listingId===event.listing_id && row.sellerEmail===sellerEmail) recipients.add(row.userEmail);
   }
   recipients.delete(sellerEmail);
   for (const email of excluded) recipients.delete(email);
@@ -438,8 +433,16 @@ const sellerTools = require('./seller-tools-api');
 const { handleMedia, migrateMedia, addOrderChats } = require('./media-tools-api');
 const { containsProfanity } = require('./assets/content-policy');
 const push = require('./push-api');
-const {visit} = require('./rewards-api');
+const {visit,rankStories} = require('./rewards-api');
+const events = require('./events-api');
+const club=require('./club-api');
+function logoutAll(email){
+  for (const [key,session] of sessions) if(session.email===email)sessions.delete(key);
+  writeSessions();
+}
 const marketplaceRoutes = new Map([
+  ['club',club.handle],
+  ['events',events.handle],
   ['seller-tools', sellerTools.handle], ['wanted', handleBuyerTools], ['media-tools', handleMedia], ['push', push.handle],
   ['buyer-tools', handleBuyerTools],
   ['offers', handleOffers], ['pricing', handlePricing],
@@ -447,15 +450,16 @@ const marketplaceRoutes = new Map([
 ]);
 
 async function handleApi(request, response, url) {
-  if (url.pathname === '/api/rewards/visit' && request.method === 'POST') {
+  const collect = url.pathname === '/api/rewards/collect' && request.method === 'POST';
+  if (collect || (url.pathname === '/api/rewards/visit' && ['POST','GET'].includes(request.method))) {
+    if (collect && (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] || '') ||
+        request.headers['sec-fetch-site'] === 'cross-site')) return json(response,403,{error:'invalid_request'});
     const email = sessionCookie(request);
     const account = email && readAccounts().find(a => a.email === email);
     if (!account) return json(response,401,{error:'not_signed_in'});
     const state = readAppState();
     state.rewards ||= {};
-    const paidUntil = readOrders().filter(o => o.sellerEmail === email && o.status === 'paid')
-      .reduce((end,o) => Math.max(end,Number(o.paidAt || o.createdAt) + Number(o.durationDays)*86400000 || 0),0);
-    const award = visit(state.rewards[account.id],Date.now(),paidUntil);
+    const award = visit(state.rewards[account.id],Date.now(),collect);
     if (award.result.credited) {
       state.rewards[account.id] = award.state;
       writeAppState(state);
@@ -471,7 +475,7 @@ async function handleApi(request, response, url) {
     }
     let body = {};
     if (request.method !== 'GET') {
-      const sizes = { 'media-tools': 10 * 1024 * 1024, 'seller-tools': 1024 * 1024, wanted: 256 * 1024 };
+      const sizes = {club:700000,'media-tools': 10 * 1024 * 1024, 'seller-tools': 1024 * 1024, wanted: 256 * 1024 };
       try { body = await readBody(request, sizes[section] || 8192); }
       catch (error) { return json(response, error.statusCode || 400, { error: 'Kërkesë e pavlefshme.' }); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -481,7 +485,7 @@ async function handleApi(request, response, url) {
     const state = readAppState();
     return handleSection({ request, response, url, state, email, body, json, writeAppState, accountDisplayName,
       readAccounts, readOrders, validatedImageData, recordPricing, notifySearchMatches, createListingNotifications,
-      containsProfanity, matchWanted, availableStock });
+      containsProfanity, matchWanted, availableStock, notifySubscribers, writeAccounts, logoutAll, stockAlert:sellerTools.alertStock });
   }
   if (url.pathname === '/api/health' && request.method === 'GET') {
     return json(response, 200, { ok: true, payments: paymentSetupStatus() });
@@ -500,8 +504,9 @@ async function handleApi(request, response, url) {
   if (url.pathname === '/api/stories' && request.method === 'GET') {
     const state = readAppState(), now = Date.now(), email = sessionCookie(request);
     state.stories = state.stories.filter(item => Number(item.expiresAt) > now);
-    const stories = state.stories.map(item => ({ id: item.id, caption: item.caption, photo: item.photo, created: item.created, expiresAt: item.expiresAt, highlight: Boolean(item.highlight), seller: item.sellerName, own: item.sellerEmail === email }));
-    return json(response, 200, { stories });
+    const boosts = new Map(readAccounts().map(a=>[a.email,state.rewards?.[a.id]?.boostUntil || 0]));
+    const stories = state.stories.map(item => ({ id: item.id, caption: item.caption, photo: item.photo, created: item.created, expiresAt: item.expiresAt, highlight: Boolean(item.highlight), seller: item.sellerName, boostUntil: boosts.get(item.sellerEmail) || 0, own: item.sellerEmail === email }));
+    return json(response, 200, { stories:rankStories(stories,now) });
   }
 
   if (url.pathname === '/api/stories' && request.method === 'POST') {
@@ -737,14 +742,14 @@ async function handleApi(request, response, url) {
 
   if (url.pathname === '/api/moderation' && request.method === 'GET') {
     const email = sessionCookie(request), admins = String(process.env.AUTOPJESA_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
-    if (!email || !admins.includes(email)) return json(response, 403, { error: 'admin_only' });
+    if (!email || (!admins.includes(email) && !club.isAdmin(readAccounts().find(x=>x.email===email)))) return json(response, 403, { error: 'admin_only' });
     const state = readAppState();
     return json(response, 200, { reports: state.listingReports || [], verifications: (state.sellerVerifications || []).map(({ registrationNumber, ...item }) => item), promotions: state.listingPromotions || [], promotionCandidates: (state.listings || []).filter(item => item.status !== 'sold').map(item => ({ id:item.id,title:item.title,seller:item.seller,email:item.email })) });
   }
 
   if (url.pathname === '/api/moderation' && request.method === 'PATCH') {
     const email = sessionCookie(request), admins = String(process.env.AUTOPJESA_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
-    if (!email || !admins.includes(email)) return json(response, 403, { error: 'admin_only' });
+    if (!email || (!admins.includes(email) && !club.isAdmin(readAccounts().find(x=>x.email===email)))) return json(response, 403, { error: 'admin_only' });
     let body;
     try { body = await readBody(request, 4096); }
     catch (error) { return json(response, error.statusCode || 400, { error: 'invalid_request' }); }
@@ -801,9 +806,11 @@ async function handleApi(request, response, url) {
   if (url.pathname === '/api/listings' && request.method === 'GET') {
     const state = readAppState(), email = sessionCookie(request);
     const id = url.searchParams.get('id');
-    const listings = state.listings.filter(item => (!id || item.id === id) && (item.email === email || item.status !== 'sold'));
+    const listings = state.listings.filter(item => (!id || item.id === id) && (item.email === email || (!item.adminHidden && item.status !== 'sold')));
+    const handles = new Map();
     const rewardWeeks = new Map();
     for (const account of readAccounts()) {
+      handles.set(account.email,account.username);
       for (const week of state.rewards?.[account.id]?.weeks || []) {
         if (week.activatedAt <= Date.now() && week.expiresAt > Date.now())
           rewardWeeks.set(week.id,{week,email:account.email});
@@ -811,6 +818,7 @@ async function handleApi(request, response, url) {
     }
     return json(response, 200, { listings: listings.map(item => {
       const result = { ...item, promotion: activeListingPromotion(state,item.id) };
+      result.sellerUsername = handles.get(item.email);
       delete result.rewardUntil;
       const award = rewardWeeks.get(item.businessPackageId);
       if (award?.email === item.email && award && award.week.posts.includes(item.id)) result.rewardUntil = award.week.expiresAt;
@@ -858,12 +866,24 @@ async function handleApi(request, response, url) {
     const state = readAppState(), previous = state.listings.filter(item => item.email === email), previousById = new Map(previous.map(item => [item.id,item]));
     if (own.some(item => containsProfanity([item.title,item.make,item.model,item.description].join(' ')))) return json(response, 400, {error:'invalid_text',message:'Postimi përmban fjalë fyese.'});
     if (own.some(item => item.spin && !state.mediaSpins?.some(spin => spin.id === item.spin && spin.listingId === item.id && spin.owner === email))) return json(response, 400, {error:'invalid_spin'});
+    for (const prior of previous) {
+      const active=events.current(state,prior);
+      if(!active)continue;
+      const next=own.find(x=>x.id===prior.id);
+      if (!next && request.method==='PATCH') continue;
+      if(!next || next.status==='sold' || Number(next.price)!==Number(prior.price) ||
+        (active.kind==='auction' && (Number(next.quantity??1)!==1 || next.title!==prior.title || next.description!==prior.description)))
+        return json(response,409,{error:'event_active',message:'Prit përfundimin e ofertës ose ankandit.'});
+    }
     if (!allowsInventoryChange(state, email, own, request.method)) {
       return json(response, 409, { error: 'reserved_stock', message: 'Ruaj sasinë e rezervuar deri në skadimin e rezervimit.' });
     }
+    for (const row of previous) if (row.adminHidden && request.method==='PUT' && !own.some(x=>x.id===row.id))
+      return json(response,409,{error:'listing_moderated'});
     const account = readAccounts().find(a => a.email === email);
     const weeks = state.rewards?.[account?.id]?.weeks || [];
     for (const item of own) {
+      item.adminHidden=!!previousById.get(item.id)?.adminHidden;
       delete item.rewardUntil;
       const old = previousById.get(item.id);
       if (String(old?.businessPackageId).startsWith('reward-')) item.businessPackageId = old.businessPackageId;
@@ -923,14 +943,16 @@ async function handleApi(request, response, url) {
     for (const requested of body.items) {
       const listing = canonical.get(String(requested?.listingId || ''));
       const quantity = Number(requested?.quantity);
-      if (!listing || listing.status === 'sold' || !listing.email || listing.email === email ||
+      if (!listing || listing.adminHidden || listing.status === 'sold' || !listing.email || listing.email === email ||
           !Number.isInteger(quantity) || quantity < 1 || quantity > 100 || quantity > availableStock(state, listing, email) ||
           items.some(item => item.listingId === listing.id)) {
         return json(response, 400, { error: 'unavailable_item', message: 'Një pjesë nuk është më në dispozicion. Rifresko shportën.' });
       }
+      const auction=events.guard(state,listing,email,requested);
+      if(auction?.error)return json(response,409,auction);
       const deal = requested.offerId !== undefined ? consumeOffer(state, email, listing, requested.offerId, quantity) : null;
       if (requested.offerId !== undefined && !deal) return json(response, 409, { error: 'invalid_offer', message: 'Oferta nuk vlen më. Rifresko ofertat.' });
-      const quote = deal || sellerTools.price(state, listing, requested);
+      const quote = auction || deal || sellerTools.price(state, listing, requested,email);
       if (quote.error) return json(response, 409, quote);
       items.push({ listingId: listing.id, title: listing.title, seller: listing.seller, sellerEmail: listing.email, price: Number(listing.price) || 0, ...quote, photo: listing.photo || '', city: listing.city || '', quantity });
     }
@@ -941,6 +963,7 @@ async function handleApi(request, response, url) {
     for (const item of items) {
       const listing = canonical.get(item.listingId), before = { ...listing };
       listing.quantity = Number(listing.quantity ?? 1) - item.quantity;
+      if(item.auctionId) state.events.find(e=>e.id===item.auctionId).ordered=true;
       consumeReservation(state, listing, email, item.quantity);
       sellerTools.alertStock(state, listing, before);
       recordPricing(state, listing, before);
@@ -991,6 +1014,7 @@ async function handleApi(request, response, url) {
     if (body.status === 'E përfunduar') order.sellerCompletedAt[email] ||= Date.now();
     const statuses = order.sellerEmails.map(seller => order.sellerStatuses[seller] || 'Në pritje të shitësit');
     order.status = statuses.every(status => status === 'E përfunduar') ? 'E përfunduar' : statuses.some(status => status === 'E refuzuar') ? 'E refuzuar' : statuses.some(status => status === 'E dërguar') ? 'E dërguar' : statuses.some(status => status === 'E pranuar') ? 'E pranuar' : 'Në pritje të shitësit';
+    if (order.status==='E përfunduar') events.rewardInvitation(state,order,readAccounts());
     writeAppState(state);
     return json(response, 200, { order: { ...order, sellerItems: order.items.filter(item => item.sellerEmail === email), sellerStatus: order.sellerStatuses[email] } });
   }
@@ -1032,9 +1056,14 @@ async function handleApi(request, response, url) {
     }
     const accounts = readAccounts();
     if (accounts.some(account => account.email === email)) return json(response, 409, { error: 'email_exists', message: 'Ky email ka një llogari. Hyr në llogari.' });
+    if(String(process.env.AUTOPJESA_ADMIN_EMAILS||'').toLowerCase().split(',').map(v=>v.trim()).includes(email))
+      return json(response,403,{error:'reserved_email'});
     const passwordSalt = crypto.randomBytes(16).toString('hex');
     const account = { id: crypto.randomUUID(), name, email, phone, accountType, businessName, passwordSalt, passwordHash: passwordHash(password, passwordSalt), createdAt: Date.now(), devices: [] };
+    const sponsor=accounts.find(a=>a.username===body.invite);
+    if(sponsor && sponsor.phone.replace(/\D/g,'')!==phone.replace(/\D/g,'')) account.invitedBy=sponsor.id;
     accounts.push(account);
+    usernames.assign(accounts);
     writeAccounts(accounts);
     startSession(response, account);
     return json(response, 201, { user: publicAccount(account) });
@@ -1046,7 +1075,7 @@ async function handleApi(request, response, url) {
     catch (error) { return json(response, error.statusCode || 400, { error: 'invalid_request' }); }
     const email = String(body.email || '').trim().toLowerCase(), password = String(body.password || '');
     const account = readAccounts().find(item => item.email === email);
-    if (!account || !safeEqual(passwordHash(password, account.passwordSalt), account.passwordHash)) return json(response, 401, { error: 'invalid_credentials', message: 'Email-i ose fjalëkalimi nuk është i saktë.' });
+    if (!account || account.blocked || !safeEqual(passwordHash(password, account.passwordSalt), account.passwordHash)) return json(response, 401, { error: 'invalid_credentials', message: 'Email-i ose fjalëkalimi nuk është i saktë.' });
     startSession(response, account);
     return json(response, 200, { user: publicAccount(account) });
   }
@@ -1081,6 +1110,7 @@ async function handleApi(request, response, url) {
     const name = String(body.name || '').trim().slice(0, 100), phone = String(body.phone || '').trim().slice(0, 40), businessName = account.accountType === 'business' ? String(body.businessName || '').trim().slice(0, 120) : account.businessName;
     const newEmail = String(body.email || '').trim().toLowerCase();
     if (name.length < 2 || phone.length < 5 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || account.accountType === 'business' && !businessName) return json(response, 400, { error: 'invalid_profile' });
+    if (newEmail!==email && String(process.env.AUTOPJESA_ADMIN_EMAILS||'').toLowerCase().split(',').map(v=>v.trim()).includes(newEmail))return json(response,403,{error:'reserved_email'});
     if (accounts.some(item => item !== account && item.email === newEmail)) return json(response, 409, { error: 'email_exists' });
     account.name = name; account.phone = phone; account.email = newEmail; account.businessName = businessName;
     for (const key of ['location', 'profilePhoto', 'businessLogo', 'socials', 'workHours', 'twoFactor', 'devices', 'profanityStrikes', 'profanityBlockedUntil']) {
@@ -1091,6 +1121,7 @@ async function handleApi(request, response, url) {
       writeSessions();
       const state = readAppState();
       state.listings = state.listings.map(item => item.email === email ? { ...item, email: newEmail, seller: name } : item);
+      for(const seller of state.sellerTools||[])for(const coupon of seller.coupons||[])if(coupon.customer===email)coupon.customer=newEmail;
       migrateInsights(state, email, newEmail);
       migrateMedia(state, email, newEmail);
       for (const wanted of state.wantedRequests) {
@@ -1098,7 +1129,7 @@ async function handleApi(request, response, url) {
       }
       for (const rows of [state.sellerFollows, state.listingWatches, state.notifications, state.announcements || [], state.stories,
           state.sellerTools || [], state.buyerRequests || [], state.wantedOffers || [], state.wantedRequests, state.pushSubscriptions || [],
-          state.storyConversations, state.storyMessages, state.savedSearches || [], state.restockWatches || [], state.priceHistories || [], state.listingOffers || [], state.buyerRequests || []]) {
+          state.storyConversations, state.storyMessages, state.savedSearches || [], state.restockWatches || [], state.priceHistories || [], state.listingOffers || [], state.buyerRequests || [], state.events || [], state.favoriteAlerts || []]) {
         for (const row of rows) {
           if (row.email === email) row.email = newEmail;
           if (row.senderEmail === email) row.senderEmail = newEmail;
@@ -1142,7 +1173,9 @@ async function handleApi(request, response, url) {
     catch (error) { return json(response, error.statusCode || 400, { error: error.message }); }
     const plan = String(body.plan || ''), durationDays = Number(body.durationDays), account = readAccounts().find(item => item.email === sessionEmail), sellerEmail = sessionEmail;
     if (!account) return json(response, 401, { error: 'not_signed_in' });
-    if (!PRICE_EUR[plan] || !PRICE_EUR[plan][durationDays]) {
+    if (['vip','banner'].includes(plan) && !readAppState().club?.banners.some(b=>b.owner===account.id&&b.plan===plan&&b.approved))
+      return json(response,403,{message:'Reklama duhet miratuar para pagesës.'});
+    if (!Object.hasOwn(PRICE_EUR,plan) || !PRICE_EUR[plan][durationDays]) {
       return json(response, 400, { error: 'invalid_package' });
     }
     let baseUrl;
@@ -1204,6 +1237,8 @@ function serveStatic(request, response, url) {
   try { pathname = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname); }
   catch { response.writeHead(400); return response.end('Bad request'); }
   if (/^\/dyqani\/[a-z0-9-]{2,60}\/?$/.test(pathname)) pathname = '/index.html';
+  const handle = pathname.match(/^\/([a-z0-9-]+)\/?$/i)?.[1]?.toLowerCase();
+  if (usernames.valid(handle)) pathname = '/index.html';
   const publicFiles = new Set(['/logo-autopjese.png', '/parts-scroll.svg', '/sw.js', '/manifest.webmanifest', '/index.html', '/app.js', '/auth-backend.js', '/style.css', '/modern.css', '/website.css', '/website.js', '/stories.js', '/servicebook.js', '/notifications.js', '/seller-alerts.js', '/language.js', '/payment-ui.js', '/promotion-invoices.js', '/order-tracking.js', '/wanted-board.js', '/trust-safety.js']);
   for (const feature of marketplaceRoutes.keys()) {
     publicFiles.add('/' + feature + '.js');

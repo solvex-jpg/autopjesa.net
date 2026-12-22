@@ -1,5 +1,6 @@
 'use strict';
 
+const events = require('./events-api');
 const { randomUUID } = require('node:crypto');
 const importer = require('./assets/seller-import');
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -37,15 +38,16 @@ function alertStock(state, listing, before) {
 }
 
 // The cart sends only the selected code and a price expectation. All rules come from the seller's record.
-function price(state, listing, requested) {
+function price(state, listing, requested,buyerEmail) {
   const settings = getSettings(state, listing.email);
   const code = codeOf(requested.couponCode);
-  const coupon = code && settings?.coupons.find(entry => entry.code === code && !hasExpired(entry));
+  const coupon = code && settings?.coupons.find(entry => entry.code === code && (!entry.customer || entry.customer===buyerEmail) && !hasExpired(entry));
   if (requested.couponCode != null && !coupon) {
     return { error: 'invalid_coupon', message: 'Kuponi nuk vlen më për këtë shitës. Kontrollo kodin ose hiqe nga shporta.' };
   }
   const tier = settings?.tiers.find(rule => rule.listingId === listing.id && rule.minimum <= Number(requested.quantity));
-  const reduction = Math.max(coupon?.percent || 0, tier?.percent || 0);
+  const flash=events.current(state,listing)?.percent || 0;
+  const reduction = Math.max(coupon?.percent || 0, tier?.percent || 0,flash);
   const original = Math.round((Number(listing.price) || 0) * 100);
   const unit = Math.round(original * (100 - reduction) / 100);
   if (requested.expectedPrice != null && (!Number.isFinite(requested.expectedPrice) || Math.round(requested.expectedPrice * 100) !== unit)) {
@@ -55,7 +57,7 @@ function price(state, listing, requested) {
   if (reduction) {
     result.originalPrice = original / 100;
     result.discountPercent = reduction;
-    result.discountType = tier?.percent === reduction ? 'volume' : 'coupon';
+    result.discountType = flash===reduction?'flash':tier?.percent === reduction ? 'volume' : 'coupon';
     if (result.discountType === 'coupon') result.couponCode = coupon.code;
   }
   return result;
@@ -78,18 +80,23 @@ function handle(ctx) {
   state.sellerTools ||= [];
   if (request.method === 'GET' && route === '/shop') {
     const slug = url.searchParams.get('slug');
-    const shop = slug && state.sellerTools.find(entry => entry.slug === slug);
+    const username = url.searchParams.get('username')?.toLowerCase();
+    const accounts = readAccounts();
+    const owner = username && accounts.find(a=>a.username===username);
+    const shop = username ? owner && (state.sellerTools.find(entry=>entry.email===owner.email) || defaults(owner.email))
+      : slug && state.sellerTools.find(entry => entry.slug === slug);
     if (!shop) return fail('missing_shop', 404);
-    const seller = readAccounts().find(user => user.email === shop.email);
+    const seller = accounts.find(user => user.email === shop.email);
     if (!seller) return fail('missing_shop', 404);
-    const items = state.listings.filter(item => item.email === shop.email && active(item)).map(item => {
+    const items = state.listings.filter(item => item.email === shop.email && !item.adminHidden && active(item)).map(item => {
       const { id, title, category, condition, make, model, city, price, created } = item;
       const result = { id, title, category, condition, make, model, city, price, created, quantity: ctx.availableStock(state,item,email),
         photo: validatedImageData(item.photo) || '' };
       decorate(state, item, result);
       return result;
     }).sort((a,b) => Number(b.created) - Number(a.created));
-    return send(200, { slug, name: seller.businessName || seller.name, bio: shop.bio,
+    return send(200, { verified:state.sellerVerifications?.some(v=>v.sellerEmail===seller.email && v.status==='verified')||false,
+      cover:state.club?.covers?.[seller.id]||'',trust:require('./club-api').trust(state,seller),level:events.level(state,seller.email),slug:shop.slug, username:seller.username, name:seller.businessName || (username ? seller.name.trim().split(/\s+/)[0] : seller.name), bio: shop.bio,
       logo: validatedImageData(seller.businessLogo || seller.profilePhoto) || '', items });
   }
   if (!email) return fail('not_signed_in', 401);
@@ -103,10 +110,12 @@ function handle(ctx) {
     if (!item || item.email === email || itemCount(item) < 1) return fail('unavailable_item', 409);
     const quantity = body.quantity;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100 || quantity > ctx.availableStock(state,item,email)) return fail('invalid_quantity');
+    const auction=events.guard(state,item,email,body);
+    if(auction)return auction.error?send(409,auction):send(200,{quote:auction});
     const code = codeOf(body.couponCode);
-    if (!code) return send(200, { quote: price(state,item,{quantity}) });
+    if (!code) return send(200, { quote: price(state,item,{quantity},email) });
     if (!codePattern.test(code)) return fail('invalid_coupon');
-    const quote = price(state, item, { quantity, couponCode: code });
+    const quote = price(state, item, { quantity, couponCode: code },email);
     if (quote.error) return fail(quote.error);
     const seller = getSettings(state, item.email);
     const coupon = seller.coupons.find(entry => entry.code === code);
@@ -175,7 +184,10 @@ function handle(ctx) {
       if (!Number.isInteger(body.percent) || body.percent < 1 || body.percent > 90) return fail('invalid_percent');
       const expiresAt = body.expiresAt ?? null;
       if (expiresAt !== null && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || expiresAt > 8640000000000000)) return fail('invalid_date');
-      coupons.push({ code, percent: body.percent, expiresAt });
+      const username=String(body.customer||'').trim().replace(/^@/,'').toLowerCase();
+      const customer=username && readAccounts().find(a=>a.username===username);
+      if(username && !customer)return fail('invalid_customer');
+      coupons.push({ code, percent: body.percent, expiresAt, ...(customer?{customer:customer.email,username}:{}) });
     }
     settings.coupons = coupons;
   } else if (body.action === 'volume' || body.action === 'remove_volume') {

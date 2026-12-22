@@ -257,4 +257,4 @@ function handleMedia({ request, response, url, state, email, body, json, writeAp
   return reply({ thread: summary(thread), message: publicMessage(message) });
 }
 
-module.exports = { handleMedia, migrateMedia, addOrderChats };
+module.exports = { squareFrame, handleMedia, migrateMedia, addOrderChats };

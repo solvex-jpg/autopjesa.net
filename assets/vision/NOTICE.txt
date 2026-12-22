@@ -1,0 +1,4 @@
+TensorFlow.js 4.22.0 and MobileNet v1 0.25 224, TensorFlow Authors, Apache License 2.0.
+https://www.npmjs.com/package/@tensorflow/tfjs/v/4.22.0
+https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json
+Original weight shards combined into a single file. The trained weights are unchanged.

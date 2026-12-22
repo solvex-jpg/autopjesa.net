@@ -303,6 +303,7 @@ function handleBuyerTools(context) {
       if (!['approve','decline'].includes(body.action) || email !== row.sellerEmail) return fail(403,'Vetëm shitësi mund të përgjigjet.');
       if (status !== 'pending') return fail(409,'Kërkesa nuk është më në pritje.');
       const approve = body.action === 'approve', hold = row.kind === 'hold';
+      if (approve && hold && require('./events-api').current(state,listing)?.kind==='auction')return fail(409,'Pjesa është në ankand.');
       if (approve && hold && availableStock(state,listing) < 1) return fail(409,'Nuk ka më stok për rezervim.');
       row.status = approve ? 'approved' : 'declined';
       row.reply = clean(body.reply,220);

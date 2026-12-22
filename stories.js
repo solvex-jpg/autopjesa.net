@@ -7,6 +7,10 @@
   section.id = 'site-stories';
   document.querySelector('.site-discover').after(section);
   const list = section.querySelector('.site-story-list');
+  const streak = document.createElement('div');
+  streak.className = 'ap-streak';
+  list.before(streak);
+  window.mountStoryCollect?.(streak);
   const notice = section.querySelector('.site-story-notice');
   let stories = [], activeId = null, returnFocus = null;
   const composer = document.createElement('dialog');
@@ -87,7 +91,7 @@
         image.alt = '';
       }
       const name = document.createElement('span');
-      name.textContent = (story.highlight ? '★ ' : '') + (story.own ? 'Story im' : story.demo ? story.seller.replace('DEMO · ','') : story.seller);
+      name.textContent = (story.boostUntil > Date.now() ? '↑ ' : story.highlight ? '★ ' : '') + (story.own ? 'Story im' : story.demo ? story.seller.replace('DEMO · ','') : story.seller);
       button.setAttribute('aria-label', 'Shiko story: ' + story.seller);
       button.append(image, name);
       button.addEventListener('click', () => { returnFocus = button; openStory(story.id); });
@@ -423,6 +427,7 @@
       refreshMessages().catch(error => { chatStatus.textContent = error.message; });
   }, 10000);
 
+  window.addEventListener('story-boost-earned', load);
   window.addEventListener('focus', load);
   window.addEventListener('autopjesa-session-changed', load);
   setInterval(() => { if (!document.hidden) load(); }, 60000);

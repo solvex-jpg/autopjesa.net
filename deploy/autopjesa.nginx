@@ -4,16 +4,16 @@ server {
     listen 80;
     server_name DOMAIN_NAME www.DOMAIN_NAME;
     location /.well-known/acme-challenge/ { root /var/www/autopjesa-acme; }
-    location / { return 308 https://DOMAIN_NAME$request_uri; }
+    location / { return 308 https://www.DOMAIN_NAME$request_uri; }
 }
 server {
     listen 443 ssl;
     server_name DOMAIN_NAME www.DOMAIN_NAME;
     ssl_certificate /etc/letsencrypt/live/DOMAIN_NAME/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/DOMAIN_NAME/privkey.pem;
-    if ($host = www.DOMAIN_NAME) { return 308 https://DOMAIN_NAME$request_uri; }
+    if ($host = DOMAIN_NAME) { return 308 https://www.DOMAIN_NAME$request_uri; }
     client_max_body_size 32m;
-    proxy_set_header Host DOMAIN_NAME;
+    proxy_set_header Host www.DOMAIN_NAME;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $remote_addr;

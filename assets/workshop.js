@@ -47,9 +47,8 @@
   byId('assistant-launcher').querySelector('.assistant-launcher-icon').innerHTML = icon('M20 15a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3ZM8 9h8m-8 4h5');
   const catalog = byId('njoftimet');
   const filters = find('.parts-step');
-  const other = [byId('afer-meje'),byId('wanted-board'),find('.promoted-business')];
+  const other = [byId('afer-meje'),byId('wanted-board'),find('.ap-promote-business')];
   catalog.append(...other.filter(Boolean));
-  find('.promoted-business').id = 'auto-pjesa';
   const extraFilters = document.createElement('div');
   extraFilters.className = 'ap-refine';
   extraFilters.append(byId('condition-filter'),byId('price-range-filter'),byId('stock-filter'));

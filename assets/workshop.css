@@ -536,3 +536,5 @@ html.ap-reload .page-loader { animation:loader-out .22s .27s ease-out forwards; 
   }
   .ap-categories a:hover .ap-part, #site-stories .site-story-bubble:hover :is(.ap-part,img) { transform:none; }
 }
+
+#njoftimet .ap-promote-business { display:block; margin:20px auto; padding:10px 16px; border:1px solid currentColor; border-radius:12px; background:transparent; color:inherit; cursor:pointer; }

@@ -1,4 +1,6 @@
 (() => {
+  const invite=new URLSearchParams(location.search).get('invite');
+  if(invite && /^[a-z0-9-]{2,48}$/.test(invite))sessionStorage.setItem('ap-invite',invite);
   const request = async (path, options = {}) => {
     const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'content-type': 'application/json', ...(options.headers || {}) } }).catch(() => { throw new Error('Nuk u lidhëm me serverin. Kontrollo internetin dhe provo përsëri.'); });
     const result = await response.json().catch(() => null);
@@ -146,8 +148,9 @@
         finishLogin(user);
       } else {
         const data = pendingRegistration;
-        const result = await request('/api/auth/register', { method: 'POST', body: body({ name: data.name, email: data.email, phone: data.phone, password: data.password, accountType: data.type, businessName: data.businessName }) });
+        const result = await request('/api/auth/register', { method: 'POST', body: body({ invite: sessionStorage.getItem('ap-invite'), name: data.name, email: data.email, phone: data.phone, password: data.password, accountType: data.type, businessName: data.businessName }) });
         pendingRegistration = null;
+        sessionStorage.removeItem('ap-invite');
         setSignedInUser(result.user);
         syncAccountData(result.user).catch(() => {});
         closeModals();

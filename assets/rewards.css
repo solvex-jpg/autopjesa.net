@@ -22,3 +22,21 @@
   display:block; margin-top:6px; color:#eeeef4; font-size:12px; line-height:1.45; white-space:normal;
 }
 #account-menu #ap-rewards small + small { color:#ffba75; font-weight:700; }
+#site-stories .ap-streak {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:14px 18px; margin:0 0 16px; background:#20212c; color:white; border-radius:16px;
+}
+.ap-streak strong {font-size:15px;color:white}
+.ap-streak output {color:#ffba75;margin-left:6px;font-variant-numeric:tabular-nums}
+.ap-streak small {display:block;color:#eeeef4;line-height:1.45;margin-top:4px;font-size:13px}
+:is(#account-menu #ap-rewards,#site-stories .ap-streak) button.ap-collect {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; width:auto;
+  background:#ffba75; color:#191920; border:0; border-radius:24px; padding:11px 22px;
+  font-size:14px; font-weight:800; line-height:1.25; cursor:pointer;
+}
+#account-menu #ap-rewards button.ap-collect {width:100%;margin-top:10px}
+:is(#account-menu #ap-rewards,#site-stories .ap-streak) button.ap-collect:disabled {background:#354b43;color:#bff5d8;cursor:default}
+:is(#account-menu #ap-rewards,#site-stories .ap-streak) button.ap-collect:enabled:hover {background:#ffcf9f}
+@media(max-width:540px){
+  #site-stories .ap-streak { align-items:stretch; flex-direction:column;gap:10px }
+}

@@ -49,6 +49,7 @@ function handleOffers({ request, response, url, state, email, body, json, writeA
   let offer = creating ? null : offers.find(entry => entry.id === body.id && mine(entry));
   if (!creating && !offer) return fail(404, 'Oferta nuk u gjet.');
   const listing = byId.get(creating ? body.listingId : offer.listingId);
+  if (listing && require('./events-api').current(state,listing)?.kind==='auction')return fail(409,'Pjesa është në ankand.');
   if (!available(listing) || (offer && !canUse(offer, listing))) return fail(409, 'Pjesa ose çmimi ka ndryshuar. Rifresko ofertat.');
   if (creating && listing.email === email) return fail(400, 'Nuk mund të bësh ofertë për pjesën tënde.');
   if (!creating && (offer.status !== 'pending' || offer.revision !== body.revision || !view(offer).myTurn)) {

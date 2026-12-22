@@ -1,0 +1,37 @@
+dialog.ap-panel.club{width:min(720px,95vw)}
+.club .club-page,.club article,.club-reviews,.club-reviews form,.club details[open]{display:grid;gap:13px;min-width:0;overflow-wrap:anywhere}
+.club article,.club-reviews,.club-match,.club details{padding:16px;border:1px solid var(--stroke);border-radius:16px;background:var(--surface-soft);color:var(--text)}
+.club-reviews,.club-match{grid-column:1/-1;margin-top:15px;text-align:left}
+.club article p,.club h3{margin:0;white-space:pre-wrap}
+.club-reviews fieldset{display:flex;gap:10px;flex-wrap:wrap;border:0;padding:0}
+.club-reviews legend{margin-bottom:9px;font-weight:700}
+.club-reviews fieldset label{display:flex;align-items:center;gap:5px;border:1px solid var(--stroke);padding:8px;border-radius:10px;cursor:pointer}
+.club-reviews fieldset label:has(:checked){background:#20212c;color:#ffba75}
+.club-reviews input[type=radio]{width:16px;height:16px;margin:0;accent-color:#dc731d}
+.club-reviews textarea,.club-reviews input[type=file]{display:block;color:var(--text);background:var(--surface);padding:10px;border-radius:10px;border:1px solid var(--stroke);width:100%;min-width:0;margin-top:6px}
+.club .club-review-photo,.club .club-preview{display:block;position:static;width:min(220px,100%);height:auto;object-fit:contain;border-radius:12px}
+.club [hidden],.club .club-review-photo[hidden]{display:none!important}
+.club summary{font-weight:750;cursor:pointer}
+.club .club-points{display:grid;gap:8px;background:#20212c;color:white;padding:20px;border-radius:16px}
+.club .club-points b{font-size:24px;color:#ffba75}
+.club .club-points small{color:white}
+.club .club-page button:not(.primary),.club-times button,.club-draft{background:var(--surface);border:1px solid var(--stroke);font:inherit;font-size:13px;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer}
+.club .club-page button:hover,.club-times button:hover,.club-draft:hover{background:#ffba75;color:#171823}
+.club-times{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;font-size:12px;align-items:center}
+.club-times:empty{display:none}
+.club-times button:disabled{opacity:.6;text-decoration:line-through;cursor:default}
+.club-cover{width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:16px}
+.club-ads{display:flex;overflow:auto;gap:16px;margin:20px auto;scroll-snap-type:x mandatory}
+.club-ads a{position:relative;flex:0 0 100%;scroll-snap-align:start;border-radius:18px;overflow:hidden;background:#20212c;color:white}
+.club-ads img{display:block;width:100%;height:clamp(120px,20vw,240px);object-fit:cover}
+.club-ads span{position:absolute;inset:0;display:grid;align-content:end;gap:6px;padding:20px;background:linear-gradient(transparent,#11121ee6);color:white;font-size:clamp(18px,3vw,30px);font-weight:800}
+.club-ads small{color:#ffcc98;font-size:12px}
+.club-draft{margin:8px 0;font-weight:700}
+.club-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin:14px 0}
+.club .club-page .club-days button{padding:11px 0}
+.club .club-page .club-days button.busy{background:#20212c;color:#ffba75;font-weight:850}
+.club-days [aria-current]{outline:2px solid #ef9236}
+#location-modal #location-form-note,#account-settings-modal #profile-location-status{font-size:13px;line-height:1.5;color:var(--text);margin:10px 0;overflow-wrap:anywhere}
+#location-modal #location-form-note[data-live],#account-settings-modal #profile-location-status[data-live]{font-variant-numeric:tabular-nums;font-weight:700}
+.location-map-actions button[aria-pressed=true]{background:#20212c;color:#fff;border:1px solid #ffba75}
+#location-modal #location-later{font-size:14px;padding:8px;color:var(--text)}

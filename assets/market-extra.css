@@ -78,3 +78,20 @@ dialog.ap-storefront{width:min(940px,94vw)}
 .ap-archive summary{cursor:pointer;font-weight:700;padding:10px 0}
 .ap-archive details{border-top:1px solid var(--stroke)}
 .ap-archive button{font:inherit;color:inherit;border:1px solid var(--stroke);border-radius:8px;padding:8px;background:var(--surface-soft)}
+.ap-public-address{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--stroke);padding-bottom:18px}
+.ap-public-address>:is(img,b){width:58px;height:58px;display:grid;place-items:center;object-fit:cover;border-radius:50%;background:#20212c;color:#ffba75;font-size:24px}
+.ap-public-address>div{flex:1;min-width:140px;overflow-wrap:anywhere}
+.ap-panel .ap-public-address a{display:block;margin-top:4px;font-size:13px;color:var(--secondary)}
+.ap-panel .ap-public-address button{color:#20212c;background:#ffba75;border-radius:24px;padding:11px 17px;font-weight:750}
+#account-menu #ap-my-profile small{white-space:normal;overflow-wrap:anywhere}
+.site-garage select,.site-garage>div:first-child button{max-width:100%;padding:7px 10px;border:1px solid var(--stroke);background:var(--surface);color:var(--text);border-radius:9px;margin:5px 4px 0 0;font:inherit;font-size:13px}
+.ap-events .ap-body{overflow-wrap:anywhere}
+.ap-events summary{cursor:pointer;font-weight:750;padding:10px 0}
+.ap-feed,.ap-feed article,.ap-tier{display:grid;gap:12px}
+.ap-feed article,.ap-tier{border:1px solid var(--stroke);border-radius:16px;padding:16px;background:var(--surface-soft)}
+.ap-feed time{font-variant-numeric:tabular-nums;font-weight:750}
+.ap-feed strong,.ap-tier strong{font-size:23px}
+.ap-events .ap-item{text-align:left;text-decoration:underline}
+.ap-qr svg{width:100%;height:auto;max-width:340px;display:block;margin:auto;background:white}
+#listing-grid .ap-sale-chip,#detail-content .ap-sale-chip{position:relative;z-index:2;border:0;background:#ffba75;color:#181923;font-size:13px;font-weight:750;margin:10px;padding:9px 14px;border-radius:15px;cursor:pointer}
+body .business-verified-badge{color:#fff;background:#1762ca;display:inline-flex;padding:5px 10px;align-items:center;border-radius:15px;font-weight:750;font-size:12px}

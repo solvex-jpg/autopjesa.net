@@ -31,7 +31,7 @@ function visitorKey(state, request, response, email, target) {
 }
 
 function track({ request, response, state, email, body, json, writeAppState }) {
-  if (!['profile', 'view', 'favorite'].includes(body?.type) ||
+  if (!['profile', 'view', 'favorite','interest'].includes(body?.type) ||
       (body.type === 'favorite' && typeof body.active !== 'boolean')) {
     return json(response, 400, { error: 'invalid_event' });
   }
@@ -50,15 +50,19 @@ function track({ request, response, state, email, body, json, writeAppState }) {
   state.insights ||= [];
   let row = state.insights.find(item => item.visitor === visitor &&
     item.sellerEmail === sellerEmail && item.listingId === listingId);
-  const field = body.type === 'favorite' ? 'favorite' : 'view';
-  const next = field === 'view' || body.active;
+  const field = profile ? 'view' : body.type;
+  const next = field !== 'favorite' || body.active;
   if (Boolean(row?.[field]) !== next) {
     if (!row) {
       row = { visitor, sellerEmail, listingId };
       state.insights.push(row);
     }
+    if(email && field==='favorite'){
+      state.favoriteAlerts=(state.favoriteAlerts||[]).filter(x=>x.userEmail!==email || x.listingId!==listing.id);
+      if(next)state.favoriteAlerts.push({userEmail:email,sellerEmail,listingId:listing.id});
+    }
     row[field] = next;
-    if (!row.view && !row.favorite) state.insights.splice(state.insights.indexOf(row), 1);
+    if (!row.view && !row.favorite && !row.interest) state.insights.splice(state.insights.indexOf(row), 1);
     writeAppState(state);
   }
   return json(response, 200, { recorded: true });
@@ -66,7 +70,7 @@ function track({ request, response, state, email, body, json, writeAppState }) {
 
 function myInsights(state, email) {
   const parts = new Map(state.listings.filter(item => item.email === email).map(item => [
-    item.id, { id: item.id, title: item.title, sold: item.status === 'sold', views: 0, favorites: 0 }
+    item.id, { id: item.id, title: item.title, sold: item.status === 'sold', views: 0, favorites: 0, interest:0 }
   ]));
   const viewers = new Set();
   let profiles = 0, favorites = 0;
@@ -79,6 +83,7 @@ function myInsights(state, email) {
       viewers.add(row.visitor);
       part.views++;
     }
+    if(row.interest)part.interest++;
     if (row.favorite) {
       part.favorites++;
       favorites++;
@@ -90,7 +95,7 @@ function myInsights(state, email) {
   };
 }
 
-function monthlyRanking(state, accountDisplayName) {
+function monthlyRanking(state, accountDisplayName, weekly) {
   const asOf = Date.now(), month = calendarMonth.format(asOf);
   const sellers = new Map();
   for (const order of state.orders || []) {
@@ -98,7 +103,7 @@ function monthlyRanking(state, accountDisplayName) {
     for (const sellerEmail of participants) {
       if (!sellerEmail || sellerEmail === order.buyerEmail || order.sellerStatuses?.[sellerEmail] !== 'E përfunduar') continue;
       const completed = Number(order.sellerCompletedAt?.[sellerEmail] || order.created);
-      if (!Number.isFinite(completed) || completed > asOf || calendarMonth.format(completed) !== month) continue;
+      if (!Number.isFinite(completed) || completed > asOf || (weekly ? completed < asOf - 7*86400000 : calendarMonth.format(completed) !== month)) continue;
       if (!sellers.has(sellerEmail)) sellers.set(sellerEmail, { orders: 0, stars: 0, reviews: 0 });
       sellers.get(sellerEmail).orders++;
     }
@@ -118,7 +123,7 @@ function monthlyRanking(state, accountDisplayName) {
     ...stats, name: accountDisplayName(sellerEmail),
     listingId: state.listings.find(item => item.email === sellerEmail && item.status !== 'sold')?.id || null
   }));
-  return { asOf, leaders };
+  return { asOf, leaders, weekly };
 }
 
 function migrateInsights(state, oldEmail, newEmail) {
@@ -139,7 +144,7 @@ function handleInsights(context) {
   const { request, response, url, state, email, json, accountDisplayName } = context;
   if (url.pathname === '/api/insights/track' && request.method === 'POST') return track(context);
   if (url.pathname === '/api/insights/ranking' && request.method === 'GET') {
-    return json(response, 200, monthlyRanking(state, accountDisplayName));
+    return json(response, 200, monthlyRanking(state, accountDisplayName, url.searchParams.get('period')==='week'));
   }
   if (url.pathname === '/api/insights/mine' && request.method === 'GET') {
     if (!email) return json(response, 401, { error: 'not_signed_in' });

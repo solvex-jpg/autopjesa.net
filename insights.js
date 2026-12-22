@@ -42,6 +42,12 @@
     })).catch(() => {});
   }
 
+  document.addEventListener('click',event=>{
+    const control=event.target.closest('[data-chat-listing],[data-buy-direct],[data-cart-add],[data-purchase]');
+    if(!control)return;
+    const {chatListing,buyDirect,cartAdd,purchase}=control.dataset;
+    record({type:'interest',listingId:chatListing||buyDirect||cartAdd||purchase});
+  },true);
   const originalDetail = window.openDetail;
   window.openDetail = function (id, ...args) {
     const result = originalDetail.call(this, id, ...args);
@@ -80,7 +86,7 @@
     }
     const table = create('table', 'insights-parts');
     const head = table.createTHead().insertRow();
-    for (const label of [translate('Postimi', 'Listing'), translate('Shikues', 'Viewers'), translate('Ruajtje', 'Saves')]) {
+    for (const label of [translate('Postimi', 'Listing'), translate('Shikues', 'Viewers'), translate('Ruajtje', 'Saves'),translate('Klikime','Clicks')]) {
       const header = create('th', '', label);
       header.scope = 'col';
       head.append(header);
@@ -91,8 +97,9 @@
       const title = create('th', '', part.title);
       title.scope = 'row';
       if (part.sold) title.append(create('small', '', translate('Shitur', 'Sold')));
-      row.append(title, create('td', '', part.views), create('td', '', part.favorites));
+      row.append(title, create('td', '', part.views), create('td', '', part.favorites),create('td','',part.interest));
     }
+    content.append(create('p','insights-note',translate('Klikime unike për bisedë, shportë ose blerje.', 'Unique clicks on chat, cart or purchase.')));
     content.append(table, create('p', 'insights-note', translate(
       'Çdo llogari ose shfletues pa hyrje numërohet një herë. Shikimet e tua nuk përfshihen. Ruajtjet tregojnë sa herë pjesët janë aktualisht në të preferuarat.',
       'Each account or signed-out browser counts once. Your own views are excluded. Saves count listings currently held in favorites.'
@@ -103,7 +110,14 @@
     const month = new Date(data.asOf).toLocaleDateString(window.getSiteLocale?.() || 'sq-XK', {
       year: 'numeric', month: 'long', timeZone: 'Europe/Belgrade'
     });
-    content.replaceChildren(create('p', 'insights-month', month));
+    const switcher=create('button','insights-rank-trigger',data.weekly?translate('Shitësi i muajit','Seller of the month'):translate('Top 10 i javës','Weekly top 10'));
+    switcher.type='button';
+    switcher.onclick=()=>show(data.weekly?'ranking':'ranking?period=week');
+    dialog.querySelector('h2').textContent=data.weekly?translate('Top 10 i javës','Weekly top 10'):ranking.textContent;
+    content.replaceChildren(switcher,create('p', 'insights-month', data.weekly?translate('7 ditët e fundit','Last 7 days'):month));
+    if (!data.leaders.length && data.weekly) {
+      content.append(create('p','insights-note',translate('Ende pa shitje të përfunduara këtë javë.','No completed sales this week.')));return;
+    }
     if (!data.leaders.length) {
       content.append(create('p', 'insights-note', translate(
         'Ende nuk ka porosi të përfunduara këtë muaj. Renditja hapet pas shitjes së parë.',
@@ -132,8 +146,8 @@
       rows.append(item);
     }
     content.append(rows, create('p', 'insights-note', translate(
-      'Renditja bazohet te porositë e përfunduara këtë muaj. Në rast barazimi, vendos mesatarja e të gjitha vlerësimeve nga blerësit, pastaj numri i vlerësimeve.',
-      'Ranked by completed orders this month. Ties are broken by the all-time average buyer rating, then the number of ratings.'
+      'Renditja bazohet te porositë e përfunduara gjatë periudhës. Në rast barazimi, vendos mesatarja e të gjitha vlerësimeve nga blerësit, pastaj numri i vlerësimeve.',
+      'Ranked by completed orders in this period. Ties are broken by the all-time average buyer rating, then the number of ratings.'
     )));
   }
 

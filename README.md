@@ -80,3 +80,12 @@ Nis serverin me `node server.js` dhe hap adresën që ai shfaq. Për një port t
 - Ruaje dosjen private `data/` në hapësirë të qëndrueshme me kopje rezervë. Përfshin skedarët e përdoruesve, sesionet dhe çelësin privat të njoftimeve. Mos e publiko si përmbajtje statike. Ky version përdor një proces Node dhe skedarë JSON.
 
 Ekzekuto `node --test market.test.js` për provën me tri llogari të përkohshme. Testi përdor dosje të izoluar dhe simulon dërgimin Web Push.
+
+### Qendra ime
+
+Modulet e tregut kërkojnë serverin Node me ruajtje të përhershme. Publikimi i vetëm i skedarëve statikë ose funksionet e llogarive në Netlify nuk e zëvendësojnë atë.
+
+- Te `AUTOPJESA_ADMIN_IDS` në konfigurimin privat të serverit shëno vetëm ID-të e llogarive ekzistuese të pronarëve, të ndara me presje. Kontrollo identitetin përpara caktimit. Rinis shërbimin dhe hap **Llogaria ime → Qendra ime → Administrimi**. Për të parë vetëm emrin publik dhe ID-në në server përdor `node -e "for(const a of require('./data/accounts.json')) console.log(a.username,a.id)"` nga dosja e projektit. Mos publiko të dhënat e llogarive ose skedarin .env.
+- Vlerësimet lidhen me porositë e përfunduara. Lejohet një koment për blerës, produkt e shitës me një foto opsionale katrore. Pikët e blerjes janë veçmas nga Collect dhe nuk kanë vlerë monetare.
+- Te **Stafi** cakto qasje për stok ose termine. Skanimi me kamerë kërkon BarcodeDetector dhe lidhje të sigurt. Mund të përdoret edhe lexues USB ose tastiera.
+- Reklamat 7-ditore përdorin Paysera dhe shfaqen pas miratimit dhe konfirmimit të pagesës. Testo me mjedisin provues përpara aktivizimit. Kërkimi me foto përdor MobileNet në pajisje. Përshkrimi përdor LanguageModel kur shfletuesi ka modelin gati, me draft bazë nga formulari në pajisjet e tjera.

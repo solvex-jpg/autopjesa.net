@@ -1,3 +1,5 @@
+import {profile,usernameFor} from '../profiles.mjs';
+import {storyRoute} from '../stories.mjs';
 import rewards from '../../rewards-api.js';
 import { getStore } from '@netlify/blobs';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
@@ -16,7 +18,7 @@ const profileFields = ['location','profilePhoto','businessLogo','socials','workH
 const safe = ({passwordHash,passwordSalt,...user}) => user;
 
 export const config = {
-  path: ['/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
+  path: ['/api/seller-tools/shop','/api/session','/api/story-package','/api/stories','/api/stories/delete','/api/story-photo','/api/rewards/collect','/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
   rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip'] }
 };
 
@@ -41,9 +43,13 @@ export async function accounts(req, store) {
     if (req.headers.has('origin') && req.headers.get('origin') !== origin) return fail(403,'origin');
     if (!/^application\/json(?:;|$)/i.test(req.headers.get('content-type') || '')) return fail(415,'content_type');
     const raw = await req.text();
-    if (raw.length > (['PATCH','PUT'].includes(req.method) ? 5000000 : 8192)) return fail(413,'too_large');
+    if (raw.length > (route === 'POST /api/stories' ? 2100000 : ['PATCH','PUT'].includes(req.method) ? 5000000 : 8192)) return fail(413,'too_large');
     try { body = JSON.parse(raw); } catch { return fail(400,'invalid_json'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400,'invalid_request');
+  }
+  if (route === 'GET /api/seller-tools/shop') {
+    const data = await profile(store,new URL(req.url).searchParams.get('username')?.toLowerCase());
+    return data ? reply(200,data) : fail(404,'missing_shop');
   }
   if (route === 'POST /api/auth/logout') {
     if (sessionKey) await store.delete(sessionKey);
@@ -72,6 +78,7 @@ export async function accounts(req, store) {
       if (!account || !timingSafeEqual(candidate,Buffer.from(account.passwordHash,'hex')))
         return fail(401,'invalid_credentials','Email-i ose fjalëkalimi nuk është i saktë.');
     }
+    account.username = await usernameFor(store,key,account);
     const next = randomBytes(32).toString('hex');
     await store.setJSON('sessions/' + hash(next),{key,expires:Date.now()+ttl*1000});
     return reply(register ? 201 : 200,{user:safe(account)},cookie(next,ttl));
@@ -79,13 +86,20 @@ export async function accounts(req, store) {
   const session = sessionKey && await read(sessionKey);
   if (session && session.expires <= Date.now()) await store.delete(sessionKey);
   const user = session && session.expires > Date.now() && await read(session.key);
-  if (route === 'GET /api/auth/me') return reply(200,{user:user ? safe(user) : null});
+  if (route === 'GET /api/session' || route === 'GET /api/auth/me') {
+    if (user) user.username = await usernameFor(store,session.key,user);
+    return reply(200,{user:user ? safe(user) : null});
+  }
+  if (route === 'GET /api/story-package') return reply(200,{tier:null});
+  if (['GET /api/stories','GET /api/story-photo','POST /api/stories','POST /api/stories/delete'].includes(route))
+    return storyRoute({route,store,user,body,url:new URL(req.url),reply,fail});
   if (!user) return fail(401,'not_signed_in');
-  if (route === 'POST /api/rewards/visit') {
+  const collect = route === 'POST /api/rewards/collect';
+  if (collect || route === 'GET /api/rewards/visit' || route === 'POST /api/rewards/visit') {
     const key = 'rewards/' + user.id;
     for (let attempt = 0; attempt < 3; attempt++) {
       const old = await store.getWithMetadata(key,{type:'json'});
-      const award = rewards.visit(old?.data);
+      const award = rewards.visit(old?.data,Date.now(),collect);
       if (!award.result.credited || (await store.setJSON(key,award.state,old ? {onlyIfMatch:old.etag} : {onlyIfNew:true})).modified)
         return reply(200,{...award.result,accountId:user.id});
     }
@@ -93,6 +107,7 @@ export async function accounts(req, store) {
   }
   if (route === 'PATCH /api/auth/profile') {
     if (email !== user.email || name.length < 2 || phone.length < 5 || (user.accountType === 'business' && !businessName)) return fail(400,'invalid_profile');
+    user.username = await usernameFor(store,session.key,user);
     Object.assign(user,{name,phone,businessName});
     for (const field of profileFields) if (Object.hasOwn(body,field)) user[field] = body[field];
     await store.setJSON(session.key,user);

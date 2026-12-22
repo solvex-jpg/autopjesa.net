@@ -7,6 +7,29 @@
   button.title=tr('Kërkim me foto','Search by photo');button.setAttribute('aria-label',button.title);
   el('search-input').after(button);document.body.append(photo);
   button.onclick=window.openPhotoSearch=()=>photo.click();
+  let model;
+  async function vision(){
+    if(!window.tf)await new Promise((ok,fail)=>{
+      const script=document.createElement('script');
+      script.onload=ok;script.onerror=fail;script.src='/assets/vision/tf.min.js';document.head.append(script);
+    });
+    if(!model){
+      const base=await tf.loadLayersModel('/assets/vision/model.json');
+      model=tf.model({inputs:base.inputs,outputs:base.getLayer('global_average_pooling2d_1').output});
+    }
+    return async(image,col=0,row=0,nx=1,ny=1)=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=224;
+      const ctx=canvas.getContext('2d'),w=image.width/nx,h=image.height/ny;
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,224,224);ctx.drawImage(image,col*w,row*h,w,h,0,0,224,224);
+      const vector=tf.tidy(()=>{
+        const input=tf.browser.fromPixels(canvas).toFloat().div(127.5).sub(1).expandDims(0);
+        const out=model.predict(input).flatten();
+        return out.div(out.norm().add(1e-8));
+      });
+      try{return await vector.data()}finally{vector.dispose()}
+    };
+  }
   const load=async src=>{const im=new Image();im.src=src;await im.decode();return im};
   // Local perceptual descriptor: luminance gradients, shape and colour by tile.
   function descriptor(im,col=0,row=0,cols=1,rows=1,crop=1,flip=false){
@@ -43,6 +66,8 @@
     button.disabled=true;button.textContent='…';
     try{
       const input=await load(url),atlas=await load('assets/garage-parts.png');
+      let embed,features;
+      try{embed=await vision();features=await embed(input)}catch{toast('Po përdoret krahasimi bazë i fotove.')}
       const queries=[1,.78].flatMap(crop=>[false,true].map(flip=>descriptor(input,0,0,1,1,crop,flip)));
       const compare=data=>Math.min(...queries.map(query=>data.reduce((sum,v,i)=>sum+(v-query[i])**2,0)));
       const alternate=['brakes','alternator','mirror','engine','wheel','headlight'];
@@ -53,7 +78,8 @@
         try{
           const index=Number(x.id.split('-')[1])-1;
           const tile=!x.email&&coords[index];
-          const data=tile?descriptor(atlas,...tile,3,2):x.photo?.startsWith('data:image/')?descriptor(await load(x.photo)):null;
+          const candidate=tile?atlas:x.photo?.startsWith('data:image/')?await load(x.photo):null;
+          const data=candidate?descriptor(candidate,...(tile?[...tile,3,2]:[])):null;
           if(!data)continue;
           let distance=compare(data);
           if(tile){
@@ -67,6 +93,11 @@
             for(const vector of x.spinDescriptors){
               if(Array.isArray(vector)&&vector.length===180&&vector.every(Number.isFinite))distance=Math.min(distance,compare(vector));
             }
+          }
+          if(features){
+            const vector=await embed(candidate,...(tile?[...tile,3,2]:[]));
+            const cosine=vector.reduce((a,b,i)=>a+b*features[i],0);
+            distance=.8*(1-cosine)+.2*distance/(1+distance);
           }
           results.push([x.id,distance]);
         }catch{}

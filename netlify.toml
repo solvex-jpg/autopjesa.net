@@ -3,3 +3,8 @@
   publish = "dist"
 [functions]
   node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/:username"
+  to = "/index.html"
+  status = 200

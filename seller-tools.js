@@ -1,7 +1,7 @@
 (() => {
   if(location.protocol==='file:')return;
   const {el,icon,tr}=window.apUI;
-  const labels={invalid_coupon:'Kuponi nuk vlen për këtë shitës.',invalid_slug:'Përdor 2–60 shkronja të vogla, numra ose viza.',slug_taken:'Kjo adresë është zënë.',invalid_code:'Kodi kërkon 3–24 shkronja, numra, _ ose -.',missing_shop:'Dyqani nuk u gjet.',invalid_quantity:'Sasia nuk është në dispozicion.',invalid_expiry:'Zgjidh një datë të ardhshme.',invalid_row:'Kontrollo rreshtin',unavailable_item:'Pjesa nuk është më në dispozicion.',already_imported:'Ky import është kryer.',promotion_limit:'Është arritur kufiri i pakos.'};
+  const labels={invalid_customer:"Emri i përdoruesit nuk u gjet.",missing_shop:tr('Ky profil nuk ekziston.','This profile does not exist.'),invalid_coupon:'Kuponi nuk vlen për këtë shitës.',invalid_slug:'Përdor 2–60 shkronja të vogla, numra ose viza.',slug_taken:'Kjo adresë është zënë.',invalid_code:'Kodi kërkon 3–24 shkronja, numra, _ ose -.',missing_shop:'Dyqani nuk u gjet.',invalid_quantity:'Sasia nuk është në dispozicion.',invalid_expiry:'Zgjidh një datë të ardhshme.',invalid_row:'Kontrollo rreshtin',unavailable_item:'Pjesa nuk është më në dispozicion.',already_imported:'Ky import është kryer.',promotion_limit:'Është arritur kufiri i pakos.'};
   async function api(path='',body,method=body?'POST':'GET'){
     const res=await fetch('/api/seller-tools'+path,{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await res.json();
@@ -17,6 +17,21 @@
     document.body.append(d);d.showModal();
     return {d,body:d.querySelector('.ap-body'),status:d.querySelector('p')};
   }
+  const profileLink=document.createElement('button');
+  profileLink.type='button';
+  profileLink.id='ap-my-profile';
+  el('account-menu-settings').before(profileLink);
+  function updateProfileLink(){
+    const handle=currentUser()?.username;
+    profileLink.hidden=!handle;
+    if(!handle)return;
+    profileLink.innerHTML=icon('M12 2a5 5 0 1 0 0 10 5 5 0 1 0 0-10M3 22v-2c0-3 4-5 9-5s9 2 9 5v2')+
+      '<span>'+tr('Profili im publik','My public profile')+'<small>www.autopjesa.net/'+safe(handle)+'</small></span><b>↗</b>';
+  }
+  profileLink.onclick=()=>{const handle=currentUser()?.username;if(handle)location.assign('/'+encodeURIComponent(handle))};
+  addEventListener('autopjese:account-change',updateProfileLink);
+  new MutationObserver(updateProfileLink).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  updateProfileLink();
   const menu=document.createElement('button');
   menu.type='button';
   menu.innerHTML=icon('M3 10v11h18V10M2 10l2-7h16l2 7c0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0M9 21v-6h6v6')+'<span>Dyqani im<small>Stoku, importi dhe zbritjet</small></span><b>→</b>';
@@ -41,8 +56,8 @@
       <label>Përshkrimi<textarea rows="4" name="bio" maxlength="300">${safe(bio)}</textarea></label>${submit}</form>
       <form data-name="threshold"><label>Më njofto kur stoku bie në këtë sasi ose më pak<input type="number" min="0" max="9999" name="threshold" required value="${threshold}"></label>${submit}
       ${low.map(p=>`<div class="ap-line">${safe(p.title)}<b>${p.quantity} copë</b></div>`).join('')||'<small>Nuk ka produkte me stok të ulët.</small>'}</form>
-      <form data-name="coupon"><label>Kodi i kuponit<input name="code" placeholder="AUTO10" minlength="3" maxlength="24" required></label>${rate}<label>Vlen deri më (opsionale)<input name="expiry" type="date"></label>${submit}
-      ${coupons.map(c=>`<div class="ap-line">${safe(c.code)} · −${c.percent}% ${c.expiresAt?new Date(c.expiresAt).toLocaleDateString('sq'):''} ${remove('remove_coupon','code',c.code)}</div>`).join('')}</form>
+      <form data-name="coupon"><label>Vetëm për klientin (opsionale)<input name="customer" placeholder="@username"></label><label>Kodi i kuponit<input name="code" placeholder="AUTO10" minlength="3" maxlength="24" required></label>${rate}<label>Vlen deri më (opsionale)<input name="expiry" type="date"></label>${submit}
+      ${coupons.map(c=>`<div class="ap-line">${safe(c.code)} ${c.username?"@"+safe(c.username):""} · −${c.percent}% ${c.expiresAt?new Date(c.expiresAt).toLocaleDateString('sq'):''} ${remove('remove_coupon','code',c.code)}</div>`).join('')}</form>
       <form data-name="volume">${products.length?`<label>Produkti<select name="listingId">${products.map(p=>`<option value="${safe(p.id)}">${safe(p.title)} · ${fmt(p.price)}</option>`).join('')}</select></label><label>Sasia minimale<input name="minimum" required type="number" value="2" min="2" max="100"></label>${rate}<small>Kur vlen edhe kuponi, aplikohet zbritja më e madhe.</small>${submit}`:'<small>Publiko një pjesë për të shtuar zbritje.</small>'}
       ${tiers.map(t=>`<div class="ap-line">${safe(products.find(p=>p.id===t.listingId)?.title)} · ${t.minimum}+ · −${t.percent}% ${remove('remove_volume','listingId',t.listingId)}</div>`).join('')}</form>
       <form data-name="import"><b>Importo nga Excel ose CSV</b><small>Deri në 300 produkte · 4 MB. Kontrollo të dhënat para publikimit. Fotot mund t’i shtosh më pas.</small><a download="autopjesa.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(importer.template(document.documentElement.lang==='en'))}">Shkarko shembullin CSV ↓</a><input required type="file" accept=".csv,.xlsx"><div class="ap-preview"></div><button class="primary" disabled>Publiko produktet</button></form>`;
@@ -132,14 +147,40 @@
     if(x.shopSlug)anchor.insertAdjacentHTML('beforebegin',`<a class="ap-shop-link" href="/dyqani/${safe(x.shopSlug)}">Dyqani · ${safe(x.seller)} ↗</a>`);
     if(x.volumeDeal)anchor.insertAdjacentHTML('beforebegin',`<div class="ap-volume">${Number(x.volumeDeal.minimum)}+ copë · −${Number(x.volumeDeal.percent)}%</div>`);
   };
-  if(window.initialShopSlug){
-    const {d,body,status}=panel('Dyqani');
+  if(window.initialShopSlug || window.initialUsername){
+    const {d,body,status}=panel(window.initialUsername?tr('Profili publik','Public profile'):'Dyqani');
     d.classList.add('ap-storefront');
     const title=document.title;
     d.addEventListener('close',()=>{history.replaceState(null,'','/');document.title=title});
-    api('/shop?slug='+encodeURIComponent(window.initialShopSlug)).then(shop=>{
+    status.textContent=tr('Duke hapur profilin…','Loading profile…');
+    const query=window.initialUsername?'username='+encodeURIComponent(window.initialUsername):'slug='+encodeURIComponent(window.initialShopSlug);
+    api('/shop?'+query).then(shop=>{
+      status.textContent='';
       d.querySelector('h2').textContent=shop.name;document.title=shop.name+' · AUTOPJESA.NET';
       body.innerHTML=`<p>${safe(shop.bio)}</p><div class="ap-shop-grid">${shop.items.map(p=>`<button data-id="${safe(p.id)}">${p.photo?`<img src="${safe(p.photo)}" alt="">`:icon('M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10')}<b>${safe(p.title)}</b><small>${p.quantity} në stok · ${safe(p.city)}</small><strong>${fmt(p.price)}</strong></button>`).join('')||'Ende nuk ka produkte.'}</div>`;
+      if(shop.username){
+        const address='www.autopjesa.net/'+shop.username;
+        const row=document.createElement('div');
+        row.className='ap-public-address';
+        row.innerHTML=(shop.logo?'<img alt="" src="'+safe(shop.logo)+'">':'<b>'+safe(shop.name.slice(0,1).toUpperCase())+'</b>')+
+          '<div><strong>@'+safe(shop.username)+'</strong><a href="/'+safe(shop.username)+'">'+safe(address)+'</a></div>'+
+          '<button type="button">'+tr('Kopjo linkun','Copy link')+'</button>';
+        row.querySelector('button').onclick=async()=>{
+          try {await navigator.clipboard.writeText('https://'+address);status.textContent=tr('Linku u kopjua.','Link copied.')}
+          catch {status.textContent='https://'+address}
+        };
+        if(shop.verified){
+          const badge=document.createElement('span');badge.className='business-verified-badge';badge.textContent='✓ '+tr('Biznes i verifikuar','Verified business');row.append(badge);
+        }
+        const qr=document.createElement('button');
+        qr.type='button';qr.textContent='QR Code';
+        qr.onclick=()=>window.showProfileQR(shop.username);
+        row.append(qr);
+        if(shop.level)row.querySelector('strong').append(' · '+shop.level.name);
+        body.prepend(row);
+        if(shop.cover){const cover=document.createElement('img');cover.className='club-cover';cover.src=shop.cover;cover.alt='';body.prepend(cover)}
+        if(shop.trust)row.insertAdjacentHTML('afterend','<small>'+window.trustSummary(shop.trust)+'</small>');
+      }
       body.onclick=e=>{const b=e.target.closest('[data-id]');if(b){d.close();window.openMarketListing(b.dataset.id).catch(()=>toast('Pjesa nuk u hap.'))}};
     }).catch(e=>status.textContent=e.message);
   }

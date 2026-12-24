@@ -1,3 +1,4 @@
+import loginCodes from '../../login-code-api.js';
 import {profile,usernameFor} from '../profiles.mjs';
 import {storyRoute} from '../stories.mjs';
 import rewards from '../../rewards-api.js';
@@ -14,11 +15,11 @@ const reply = (status, data, session) => Response.json(data, {status, headers:{
 }});
 const fail = (status, error, message) => reply(status,{error,message});
 const clean = (value, size) => typeof value === 'string' ? value.trim().slice(0,size) : '';
-const profileFields = ['location','profilePhoto','businessLogo','socials','workHours','devices','twoFactor','profanityStrikes','profanityBlockedUntil'];
-const safe = ({passwordHash,passwordSalt,...user}) => user;
+const profileFields = ['location','profilePhoto','businessLogo','socials','workHours','devices','profanityStrikes','profanityBlockedUntil'];
+const safe = ({passwordHash,passwordSalt,...user}) => ({...user,twoFactor:true});
 
 export const config = {
-  path: ['/api/seller-tools/shop','/api/session','/api/story-package','/api/stories','/api/stories/delete','/api/story-photo','/api/rewards/collect','/api/rewards/visit','/api/auth/register','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
+  path: ['/api/seller-tools/shop','/api/session','/api/story-package','/api/stories','/api/stories/delete','/api/story-photo','/api/rewards/collect','/api/rewards/visit','/api/auth/register','/api/auth/recovery','/api/auth/login','/api/auth/logout','/api/auth/me','/api/auth/profile','/api/account-data'],
   rateLimit: { windowLimit: 90, windowSize: 60, aggregateBy: ['ip'] }
 };
 
@@ -58,6 +59,16 @@ export async function accounts(req, store) {
   const email = clean(body.email,320).toLowerCase();
   const name = clean(body.name,100), phone = clean(body.phone,40);
   const businessName = clean(body.businessName,120);
+  if(route==='POST /api/auth/recovery'){
+    const key='users/'+hash(email);
+    const entry=await store.getWithMetadata(key,{type:'json'});
+    const result=await loginCodes.recover(store,entry?.data,body);
+    if(!result.verified)return reply(result.status,result.data);
+    const passwordSalt=randomBytes(16).toString('hex');
+    const passwordHash=(await derive(body.newPassword,passwordSalt,64)).toString('hex');
+    const changed=await store.setJSON(key,{...entry.data,passwordSalt,passwordHash,devices:[],sessionVersion:randomUUID()},{onlyIfMatch:entry.etag});
+    return changed.modified?reply(200,{ok:true}):fail(409,'account_changed','Provo përsëri.');
+  }
   if (route === 'POST /api/auth/register' || route === 'POST /api/auth/login') {
     const key = 'users/' + hash(email);
     const password = typeof body.password === 'string' ? body.password : '';
@@ -74,18 +85,26 @@ export async function accounts(req, store) {
       if (!result.modified) return fail(409,'email_exists','Ky email ka një llogari. Hyr në llogari.');
     } else {
       account = await read(key);
-      const candidate = await derive(password,account?.passwordSalt || 'missing',64);
-      if (!account || !timingSafeEqual(candidate,Buffer.from(account.passwordHash,'hex')))
-        return fail(401,'invalid_credentials','Email-i ose fjalëkalimi nuk është i saktë.');
+      if(body.action==='verify'||body.action==='resend'){
+        const result=await loginCodes.challenge(store,account,body.action,body);
+        if(!result.verified)return reply(result.status,result.data);
+      }else{
+        const candidate = await derive(password,account?.passwordSalt || 'missing',64);
+        if (!account || account.blocked || !timingSafeEqual(candidate,Buffer.from(account.passwordHash,'hex')))
+          return fail(401,'invalid_credentials','Email-i ose fjalëkalimi nuk është i saktë.');
+        const result=await loginCodes.challenge(store,account,'login',body);
+        return reply(result.status,result.data);
+      }
     }
     account.username = await usernameFor(store,key,account);
     const next = randomBytes(32).toString('hex');
-    await store.setJSON('sessions/' + hash(next),{key,expires:Date.now()+ttl*1000});
+    await store.setJSON('sessions/' + hash(next),{key,version:account.sessionVersion,expires:Date.now()+ttl*1000});
     return reply(register ? 201 : 200,{user:safe(account)},cookie(next,ttl));
   }
   const session = sessionKey && await read(sessionKey);
   if (session && session.expires <= Date.now()) await store.delete(sessionKey);
-  const user = session && session.expires > Date.now() && await read(session.key);
+  const entry=session && session.expires>Date.now() && await store.getWithMetadata(session.key,{type:'json'});
+  const user=entry?.data && session.version===entry.data.sessionVersion ? entry.data : null;
   if (route === 'GET /api/session' || route === 'GET /api/auth/me') {
     if (user) user.username = await usernameFor(store,session.key,user);
     return reply(200,{user:user ? safe(user) : null});
@@ -110,7 +129,7 @@ export async function accounts(req, store) {
     user.username = await usernameFor(store,session.key,user);
     Object.assign(user,{name,phone,businessName});
     for (const field of profileFields) if (Object.hasOwn(body,field)) user[field] = body[field];
-    await store.setJSON(session.key,user);
+    if(!(await store.setJSON(session.key,user,{onlyIfMatch:entry.etag})).modified)return fail(409,'account_changed');
     return reply(200,{user:safe(user)});
   }
   const dataKey = 'private/' + user.id;

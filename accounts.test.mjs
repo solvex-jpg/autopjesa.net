@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accounts} from './netlify/functions/accounts.mjs';
 
-test('Registration, duplicate emails, login on another device and session isolation', async () => {
+test('Registration, duplicate emails, login on another device and session isolation', async t => {
   const entries = new Map();
   const store = {
     getWithMetadata:key => entries.has(key)?{data:structuredClone(entries.get(key)),etag:'test'}:null,
@@ -33,7 +33,25 @@ test('Registration, duplicate emails, login on another device and session isolat
   assert.equal(user.email,'test@example.test');
   assert.equal((await send('auth/register',{...data,email:user.email})).status,409);
   assert.equal((await send('auth/login',{...data,password:'bad'})).status,401);
-  const second = await send('auth/login',data);
+  const prev={RESEND_API_KEY:process.env.RESEND_API_KEY,AUTOPJESA_MAIL_FROM:process.env.AUTOPJESA_MAIL_FROM};
+  t.after(()=>{for(const [key,value] of Object.entries(prev)){
+    if(value===undefined)delete process.env[key];else process.env[key]=value;
+  }});
+  process.env.RESEND_API_KEY='local-test';
+  process.env.AUTOPJESA_MAIL_FROM='sender@example.test';
+  let message;
+  t.mock.method(global,'fetch',async(url,options)=>{
+    assert.equal(url,'https://api.resend.com/emails');
+    message=JSON.parse(options.body);
+    return Response.json({id:'test'});
+  });
+  const pending=await send('auth/login',data);
+  assert.equal(pending.status,202);
+  assert.equal(pending.headers.get('set-cookie'),null);
+  const {challenge}=await pending.json();
+  assert.deepEqual(message.to,[user.email]);
+  const code=message.text.match(/\b\d{6}\b/)[0];
+  const second=await send('auth/login',{email:data.email,action:'verify',challenge,code});
   assert.equal(second.status,200);
   const cookie = second.headers.get('set-cookie').split(';')[0];
   assert.equal((await (await send('auth/me',undefined,cookie)).json()).user.id,user.id);
@@ -60,6 +78,16 @@ test('Registration, duplicate emails, login on another device and session isolat
   assert.equal((await send('auth/logout',{},cookie)).status,200);
   assert.equal((await (await send('auth/me',undefined,cookie)).json()).user,null);
   assert.equal((await (await send('auth/me',undefined,first.headers.get('set-cookie').split(';')[0])).json()).user.id,user.id);
+  const pendingReset=await send('auth/recovery',{email:user.email,action:'request'});
+  assert.equal(pendingReset.status,202);
+  const reset={action:'reset',email:user.email,newPassword:'a-new-test-password',challenge:(await pendingReset.json()).challenge,
+    code:message.text.match(/\b\d{6}\b/)[0]};
+  assert.equal((await send('auth/recovery',reset)).status,200);
+  assert.equal((await send('auth/recovery',reset)).status,401);
+  assert.equal((await (await send('auth/me',undefined,cookie)).json()).user,null);
+  assert.equal((await send('auth/login',data)).status,401);
+  assert.equal((await send('auth/login',{...data,password:reset.newPassword})).status,202);
+
 });
 
 test('Live location is scoped to the visible account form and never overwrites manual input',async()=>{

@@ -251,6 +251,61 @@ test('Marketplace integration in an isolated data directory',async t=>{
     await call('Business','club/admin',{kind:'comment',id:panel.comments[0].id});
     assert.equal((await call('Guest','club/reviews?id=auction')).reviews.length,0);
   }finally{if(prev===undefined)delete process.env.AUTOPJESA_ADMIN_IDS;else process.env.AUTOPJESA_ADMIN_IDS=prev}
+  const originalFetch=global.fetch;
+  const emails=[];
+  t.mock.method(global,'fetch',async(url,options)=>{
+    if(url!=='https://api.resend.com/emails')return originalFetch(url,options);
+    emails.push(JSON.parse(options.body));
+    return Response.json({id:'mock'});
+  });
+  const oldKey=process.env.RESEND_API_KEY,oldFrom=process.env.AUTOPJESA_MAIL_FROM;
+  process.env.RESEND_API_KEY='test';
+  process.env.AUTOPJESA_MAIL_FROM='test@example.test';
+  t.after(()=>{
+    for(const [name,value] of Object.entries({RESEND_API_KEY:oldKey,AUTOPJESA_MAIL_FROM:oldFrom})){
+      if(value===undefined)delete process.env[name];else process.env[name]=value;
+    }
+  });
+  const signInProfile={name:'Login',phone:'123456789',email:'login@example.test',password:'test-example'};
+  await call('Login','auth/register',signInProfile,201);
+  assert.equal(emails.length,0);
+  await call('Login','auth/profile',{...signInProfile,twoFactor:false},200,'PATCH');
+  await call('Fresh','auth/login',{...signInProfile,password:'wrong'},401);
+  assert.equal(emails.length,0);
+  const result=await call('Fresh','auth/login',signInProfile,202);
+  assert.equal(result.user,undefined);
+  assert.equal(result.code,undefined);
+  assert.equal(cookies.Fresh,undefined);
+  assert.equal((await call('Fresh','auth/me')).user,null);
+  assert.deepEqual(emails[0].to,[signInProfile.email]);
+  const proof={challenge:result.challenge,action:'verify',email:signInProfile.email,code:emails[0].text.match(/\b\d{6}\b/)[0]};
+  await call('Fresh','auth/login',{...proof,code:'bad'},401);
+  assert.equal(cookies.Fresh,undefined);
+  assert.equal((await call('Fresh','auth/login',proof)).user.email,signInProfile.email);
+  assert.ok(cookies.Fresh);
+  await call('Replay','auth/login',proof,401);
+  assert.equal(cookies.Replay,undefined);
+  const again=await call('NextDevice','auth/login',signInProfile,202);
+  assert.notEqual(again.challenge,result.challenge);
+  assert.equal(emails.length,2);
+  assert.equal(cookies.NextDevice,undefined);
+  const email=signInProfile.email;
+  const loginCode=emails[1].text.match(/\b\d{6}\b/)[0];
+  const unknown=await call('Guest','auth/recovery',{action:'request',email:'unknown@example.test'},202);
+  assert.ok(unknown.challenge);
+  assert.equal(emails.length,2);
+  const pending=await call('Guest','auth/recovery',{action:'request',email},202);
+  const reset={email,action:'reset',newPassword:'changed-password',challenge:pending.challenge,code:emails[2].text.match(/\b\d{6}\b/)[0]};
+  await call('Guest','auth/recovery',{...reset,challenge:again.challenge,code:loginCode},401);
+  await call('Guest','auth/login',{email,action:'verify',code:reset.code,challenge:pending.challenge},401);
+  await call('Guest','auth/recovery',reset);
+  await call('Guest','auth/recovery',reset,401);
+  assert.equal((await call('Fresh','auth/me')).user,null);
+  assert.equal((await call('Login','auth/me')).user,null);
+  await call('NextDevice','auth/login',{email,action:'verify',challenge:again.challenge,code:loginCode},401);
+  await call('Fresh','auth/login',signInProfile,401);
+  await call('Fresh','auth/login',{email,password:reset.newPassword},202);
+
 });
 
 test('Search matches Albanian accents, word order, aliases and exact numeric tokens', () => {
@@ -412,4 +467,27 @@ test('Generation, version and engine are independent search terms',()=>{
   assert.ok(matches('Mercedes-Benz','E-Class W212',{model:'E-Class W212, 2013'}));
   assert.equal(matches('Volkswagen','Passat B5',{model:'Passat B5.5'}),false);
   assert.deepEqual(years('2008 2 · 2021'),[2021]);
+});
+
+test('Email sign-in codes expire, rotate, limit guesses and can only be consumed once',async()=>{
+  const {challenge,memoryStore}=require('./login-code-api');
+  const user={id:'test',email:'customer@example.test',twoFactor:false};
+  const store=memoryStore(),messages=[];
+  const run=(action,body,ms=0)=>challenge(store,user,action,body,(to,code)=>messages.push({to,code}),ms);
+  const first=await run('login',{});
+  assert.equal(first.status,202);
+  assert.equal(messages[0].to,user.email);
+  const body={challenge:first.data.challenge,code:messages[0].code};
+  assert.equal((await run('resend',body,30000)).status,429);
+  const fresh=await run('resend',body,60000);
+  assert.equal((await run('verify',body,61000)).status,401);
+  const args={challenge:fresh.data.challenge,code:messages[1].code};
+  const concurrent=await Promise.all([run('verify',args,62000),run('verify',args,62000)]);
+  assert.equal(concurrent.filter(x=>x.verified).length,1);
+  const third=await run('login',{},130000);
+  assert.equal((await run('verify',{challenge:third.data.challenge,code:messages[2].code},430000)).status,401);
+  const fourth=await run('login',{},440000);
+  for(let i=0;i<5;i++)assert.equal((await run('verify',{challenge:fourth.data.challenge,code:'bad'},441000)).status,401);
+  assert.equal((await run('verify',{challenge:fourth.data.challenge,code:messages[3].code},442000)).status,401);
+  assert.equal((await challenge(memoryStore(),user,'login',{},async()=>{throw Error('offline')})).status,503);
 });

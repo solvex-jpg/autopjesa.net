@@ -98,7 +98,21 @@
   const verifyError=document.getElementById('verification-error');
   const tr=(sq,en)=>document.documentElement.lang==='en'?en:sq;
   const login=data=>request('/api/auth/login',{method:'POST',body:body(data)});
+  // Use elapsed time so switching tabs does not extend the wait.
+  function resendControl(button,form){
+    let until=0,timer;
+    function refresh(){
+      clearTimeout(timer);
+      const seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+      button.disabled=seconds>0||form.querySelector('[type=submit]').disabled;
+      button.textContent=tr('Dërgo kod të ri','Send a new code')+(seconds?' ('+seconds+' s)':'');
+      if(seconds)timer=setTimeout(refresh,1000);
+    }
+    return {refresh,start(){until=Date.now()+60000;refresh()}};
+  }
+  const loginWait=resendControl(resend,verify);
   function promptCode(email,challenge){
+    loginWait.start();
     pendingLogin={email,challenge};
     auth.hidden=true;
     auth.elements.password.value='';
@@ -140,7 +154,7 @@
   });
   async function complete(action){
     const current=pendingLogin,submit=verify.querySelector('button[type="submit"]');
-    if(!current||submit.disabled)return;
+    if(!current||submit.disabled||(action==='resend'&&resend.disabled))return;
     submit.disabled=resend.disabled=true;
     verifyError.textContent='';
     try{
@@ -156,7 +170,7 @@
       finishLogin(result.user);
     }catch(err){
       if(current===pendingLogin){verifyError.textContent=err.message;codeInput.select()}
-    }finally{submit.disabled=resend.disabled=false}
+    }finally{submit.disabled=false;loginWait.refresh()}
   }
   verify.addEventListener('submit',event=>{event.preventDefault();complete('verify')});
   resend.addEventListener('click',()=>complete('resend'));
@@ -165,9 +179,11 @@
   const recovery=document.getElementById('recover-form');
   const fields=recovery.elements, recoverSubmit=recovery.querySelector('[type=submit]');
   const recoverError=document.getElementById('recover-error'), renew=document.getElementById('recover-resend');
+  const recoveryWait=resendControl(renew,recovery);
   let resetState;
   function recoveryStep(challenge){
     resetState={challenge,sentAt:challenge?Date.now():0};
+    if(challenge)recoveryWait.start();
     fields.email.readOnly=Boolean(challenge);
     fields.code.disabled=fields.newPassword.disabled=renew.hidden=document.getElementById('recover-details').hidden=!challenge;
     fields.code.value='';
@@ -214,7 +230,7 @@
       }else if(result.challenge)recoveryStep(result.challenge);
       else throw Error(tr('Provo përsëri.','Try again.'));
     }catch(err){recoverError.textContent=err.message}
-    finally{recoverSubmit.disabled=renew.disabled=false}
+    finally{recoverSubmit.disabled=false;recoveryWait.refresh()}
   }
   recovery.onsubmit=event=>{event.preventDefault();recover(Boolean(resetState?.challenge))};
   renew.onclick=()=>recover(false);

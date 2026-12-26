@@ -456,6 +456,7 @@ const { containsProfanity } = require('./assets/content-policy');
 const push = require('./push-api');
 const {visit,rankStories} = require('./rewards-api');
 const events = require('./events-api');
+const garage=require('./garage-api');
 const club=require('./club-api');
 function logoutAll(email){
   for (const [key,session] of sessions) if(session.email===email)sessions.delete(key);
@@ -631,7 +632,7 @@ async function handleApi(request, response, url) {
     const email = sessionCookie(request);
     if (!email) return json(response, 401, { error: 'Hyr në llogari për të ruajtur ditarin e servisit.' });
     let body;
-    try { body = await readBody(request, 8192); }
+    try { body = await readBody(request, 900000); }
     catch (error) { return json(response, error.statusCode || 400, { error: 'invalid_request' }); }
     const state = readAppState(), route = url.pathname.slice('/api/servicebook/'.length), asInt = (value,min=0,max=3000000)=>Number.isInteger(value)&&value>=min&&value<=max;
     if (route === 'vehicles') {
@@ -657,6 +658,14 @@ async function handleApi(request, response, url) {
       const filters=['oilFilter','airFilter','fuelFilter','cabinFilter'];
       if (filters.some(key=>typeof body[key]!=='boolean')) return json(response,400,{error:'Shëno po ose jo për secilin filtër.'});
       const entry={id:crypto.randomUUID(),vehicleId:vehicle.id,service_date:serviceDate,mileage,next_mileage:nextMileage,oil:String(body.oil||'').slice(0,160),oil_filter:body.oilFilter?1:0,air_filter:body.airFilter?1:0,fuel_filter:body.fuelFilter?1:0,cabin_filter:body.cabinFilter?1:0,notes:String(body.notes||'').slice(0,1000),service_type:type};
+      entry.parts=String(body.parts||'').trim().slice(0,160);
+      entry.reminder=body.reminder===true;
+      entry.dueDate=String(body.dueDate||'');
+      if(entry.dueDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(entry.dueDate)||!Number.isFinite(Date.parse(entry.dueDate))||entry.dueDate<=serviceDate))return json(response,400,{error:'Kontrollo datën e servisit të ardhshëm.'});
+      if(body.invoice){
+        entry.invoice=validatedImageData(body.invoice,600000);
+        if(!entry.invoice)return json(response,400,{error:'Fotografia e faturës është e pavlefshme ose shumë e madhe.'});
+      }
       state.servicebookEntries.push(entry); vehicle.mileage=Math.max(vehicle.mileage,mileage); writeAppState(state); return json(response,201,{saved:true});
     }
     return json(response,404,{error:'Rruga nuk u gjet.'});
@@ -792,6 +801,7 @@ async function handleApi(request, response, url) {
       const existing=state.listingPromotions.find(item=>item.listingId===id);
       if(existing)Object.assign(existing,entry);else state.listingPromotions.push(entry);
     } else return json(response, 400, { error: 'invalid_moderation_action' });
+    garage.audit(state,email,kind,id,kind==='promotion'?'Promovim':status);
     writeAppState(state);
     return json(response, 200, { ok: true });
   }
@@ -839,6 +849,7 @@ async function handleApi(request, response, url) {
     }
     return json(response, 200, { listings: listings.map(item => {
       const result = { ...item, promotion: activeListingPromotion(state,item.id) };
+      result.pausedUntil=state.pauses?.[item.email]>Date.now()?state.pauses[item.email]:0;
       result.sellerUsername = handles.get(item.email);
       delete result.rewardUntil;
       const award = rewardWeeks.get(item.businessPackageId);
@@ -885,6 +896,15 @@ async function handleApi(request, response, url) {
       }
     }
     const state = readAppState(), previous = state.listings.filter(item => item.email === email), previousById = new Map(previous.map(item => [item.id,item]));
+    for(const item of own){
+      delete item.pausedUntil;
+      if(item.bundle){
+        const b=item.bundle;
+        if(!Array.isArray(b.parts)||b.parts.length<2||b.parts.length>20||b.parts.some(x=>typeof x!=='string'||!x.trim()||x.length>80||containsProfanity(x))||
+          !Number.isFinite(b.regular)||b.regular>1000000||!(b.regular>Number(item.price)))return json(response,400,{error:'invalid_bundle',message:'Shëno të paktën dy pjesë dhe çmim pakete më të ulët se totali i zakonshëm.'});
+        item.bundle={parts:b.parts,regular:b.regular};
+      }
+    }
     if (own.some(item => containsProfanity([item.title,item.make,item.model,item.description].join(' ')))) return json(response, 400, {error:'invalid_text',message:'Postimi përmban fjalë fyese.'});
     if (own.some(item => item.spin && !state.mediaSpins?.some(spin => spin.id === item.spin && spin.listingId === item.id && spin.owner === email))) return json(response, 400, {error:'invalid_spin'});
     for (const prior of previous) {
@@ -917,6 +937,14 @@ async function handleApi(request, response, url) {
     const ownIds = new Set(own.map(item => item.id));
     if (ownIds.has('') || ownIds.size !== own.length || state.listings.some(item => item.email !== email && ownIds.has(item.id))) {
       return json(response, 409, { error: 'invalid_listing_id' });
+    }
+    const queue=state.scheduledParts ||= [];
+    if(own.some(x=>queue.some(y=>y.id===x.id)))return json(response,409,{error:'scheduled_id'});
+    if(own.some(x=>x.publishAt)){
+      const x=own[0];
+      if(request.method!=='PATCH'||own.length!==1||previousById.has(x.id)||!Number.isSafeInteger(x.publishAt)||x.publishAt<=Date.now()||x.publishAt>Date.now()+31536000000||queue.filter(y=>y.email===email).length+previous.length>=1000)
+        return json(response,400,{error:'invalid_schedule',message:'Zgjidh datë në të ardhmen brenda një viti për postim të ri.'});
+      queue.push(x);writeAppState(state);return json(response,200,{scheduled:true});
     }
     if (request.method === 'PATCH') {
       const kept = previous.filter(item => !ownIds.has(item.id));
@@ -964,6 +992,7 @@ async function handleApi(request, response, url) {
     for (const requested of body.items) {
       const listing = canonical.get(String(requested?.listingId || ''));
       const quantity = Number(requested?.quantity);
+      if(listing&&state.pauses?.[listing.email]>Date.now())return json(response,409,{error:'paused',message:'Shitësi është me pushim dhe përkohësisht nuk pranon porosi.'});
       if (!listing || listing.adminHidden || listing.status === 'sold' || !listing.email || listing.email === email ||
           !Number.isInteger(quantity) || quantity < 1 || quantity > 100 || quantity > availableStock(state, listing, email) ||
           items.some(item => item.listingId === listing.id)) {
@@ -1201,6 +1230,9 @@ async function handleApi(request, response, url) {
         for (const order of payments) if (order.sellerEmail === email) order.sellerEmail = newEmail;
         writeOrders(payments);
       }
+      for(const v of state.servicebookVehicles)if(v.ownerEmail===email)v.ownerEmail=newEmail;
+      for(const item of state.scheduledParts||[])if(item.email===email)item.email=newEmail;
+      for(const map of [state.pauses,state.vehiclePreferences])if(map&&Object.hasOwn(map,email)){map[newEmail]=map[email];delete map[email]}
       migrateInsights(state, email, newEmail);
       migrateMedia(state, email, newEmail);
       for (const wanted of state.wantedRequests) {
@@ -1348,5 +1380,24 @@ const server = http.createServer(async (request, response) => {
     if (!response.headersSent) json(response, 500, { error: 'internal_server_error', message: 'Ndodhi një gabim në server.' });
     else response.destroy();
   }
+});
+function maintenance(){
+  try{
+    const state=readAppState();
+    if(garage.update(state,state.scheduledParts?.length?readAccounts():[],item=>{
+      const first=state.notifications.length;
+      const alerted=recordPricing(state,item,null);createListingNotifications(state,item,null,alerted);
+      notifySearchMatches(state,item,null,first);sellerTools.alertStock(state,item,null);matchWanted(state,item);
+    }))writeAppState(state);
+  }catch(error){console.error('Garage maintenance',error.message)}
+}
+function snapshot(){
+  try{garage.backup(path.dirname(APP_STATE_FILE))}catch(error){console.error('Daily backup failed',error.message)}
+}
+server.once('listening',()=>{
+  snapshot();maintenance();
+  const tasks=[setInterval(maintenance,30000),setInterval(snapshot,3600000)];
+  tasks.forEach(t=>t.unref());
+  server.once('close',()=>tasks.forEach(clearInterval));
 });
 server.listen(PORT, HOST, () => console.log(`AUTOPJESA running at http://${HOST}:${PORT}`));

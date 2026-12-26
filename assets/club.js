@@ -194,6 +194,10 @@
       cases:['Ankesat',()=>caseList(data.cases)||'Nuk ke ankesa të hapura.'],
       calendar:['Terminet',()=>data.slots.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(x=>'<article><b>'+safe(x.date+' · '+x.time)+'</b>'+safe(x.partTitle)+'<small>'+safe(x.customerName)+' · '+({accepted:'Pranuar',declined:'Refuzuar',pending:'Në pritje'})[x.status]+'</small>'+
         (x.manage&&x.status==='pending'?btn('accepted',x.id,'Prano')+btn('declined',x.id,'Refuzo'):'')+'</article>').join('')||'Ende pa termine.'],
+      planning:['Planifikimi',()=>'<h3>Pushimet e dyqanit</h3>'+
+        (data.until>Date.now()?'<article>Porositë janë ndalur deri më '+new Date(data.until).toLocaleString('sq-XK')+btn('resume','','Rihap dyqanin')+'</article>':'<p>Dyqani pranon porosi.</p>')+
+        '<form data-path="pause"><label>Ndalo porositë deri më<input required type="datetime-local" name="until"></label><button class="primary">Ruaj pushimet</button></form>'+
+        '<h3>Postimet e planifikuara</h3>'+((data.queue||[]).map(x=>'<article>'+safe(x.title)+'<small>'+new Date(x.publishAt).toLocaleString('sq-XK')+'</small>'+btn('unschedule',x.id,'Anulo publikimin')+'</article>').join('')||'<p>Zgjidh orën te formulari i publikimit.</p>')],
       stock:['Barkodet',()=>data.stock.length?'<form data-path="stock"><label>Barkodi<input required name="code" minlength="3" maxlength="80" placeholder="Skano ose shkruaj kodin"></label>'+btn('scan','','Lexo kodin nga fotoja')+
         '<input type="file" hidden accept="image/*" capture="environment" name="scan"><label>Produkti<select name="listingId">'+data.stock.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.title)+' · '+x.quantity+'</option>').join('')+'</select></label><label>Sasia në stok<input name="quantity" type="number" min="0" max="100000" required></label>'+submit+'</form>':'Nuk ka produkte të menaxhueshme.'],
       shop:['Profili',()=>'<form data-path="cover"><label>Fotoja e ballinës së profilit'+inputPhoto+'</label>'+submit+'</form><p>Logon mund ta ndryshosh te cilësimet e llogarisë dhe përshkrimin te Dyqani im.</p>'],
@@ -204,6 +208,9 @@
     function adminPanel(a){
       const section=(title,html)=>'<details><summary>'+title+'</summary>'+(html||'<p>Pa të dhëna.</p>')+'</details>';
       return '<b>'+a.users.length+' llogari · '+a.listings.length+' produkte · '+a.orders+' porosi</b>'+
+      section('Shitjet sipas qytetit të shitësit',window.citySales(a.cities))+
+      section('Dublikate të mundshme',(a.duplicates||[]).map(group=>'<article>'+safe(group[0].seller)+' · '+safe(group[0].title)+group.map(x=>'<small>'+safe(x.id)+'</small>').join('')+'</article>').join(''))+
+      section('Historiku i administrimit',(a.history||[]).map(x=>'<article>'+safe(x.actor)+' · '+safe(x.action)+'<small>'+new Date(x.at).toLocaleString('sq-XK')+' · '+safe(x.kind)+' · '+safe(x.id)+'</small></article>').join(''))+
       section('Përdorues dhe biznese',a.users.map(x=>'<article>@'+safe(x.username)+' · '+(x.type==='business'?'Biznes':'Privat')+'<span>'+safe(x.email)+'</span>'+btn('account',x.id,x.blocked?'Zhblloko':'Blloko')+'</article>').join(''))+
       section('Mesazhe të raportuara ('+(a.messageReports||[]).filter(x=>!x.closed).length+' të hapura)',(a.messageReports||[]).map(x=>
         '<article><strong>@'+safe(x.sender||'—')+' → @'+safe(x.reporter||'—')+'</strong><small>'+
@@ -265,7 +272,9 @@
           const result=await res.json();if(!res.ok)throw Error(result.message||'Pagesa nuk është aktive.');
           location.assign(result.paymentUrl);return;
         }
-        if(action==='remove')await request('/staff',{username:id,role:'remove'});
+        if(action==='resume')await request('/pause',{until:0});
+        else if(action==='unschedule'){if(!confirm('Të hiqet postimi i planifikuar?')){b.disabled=false;return}await request('/unschedule',{id})}
+        else if(action==='remove')await request('/staff',{username:id,role:'remove'});
         else if(['accepted','declined'].includes(action))await request('/slot',{id,status:action});
         else if(tab==='admin')await request('/admin',{id,kind:action});
         await show();
@@ -278,6 +287,7 @@
         const values=Object.fromEntries(new FormData(form));delete values.scan;
         if(values.username)values.username=values.username.trim().replace(/^@/,'').toLowerCase();
         if(values.photo)values.photo=await photo(values.photo,false);
+        if(path==='pause')values.until=new Date(values.until).getTime();
         if(path==='stock')values.quantity=Number(values.quantity);
         await request('/'+path,values);
         if(path==='case'&&tab!=='admin')tab='cases';

@@ -194,7 +194,7 @@ openDetail = function (id) {
       : 'Ruaje makinën për kërkimin e radhës.';
     action('apply').disabled = !garage?.make || !garage?.model;
     action('saved').textContent = '♡ Të ruajturat (' + Array.from(favorites).filter(available).length + ')';
-    action('compare').textContent = 'Krahaso (' + comparison.size + '/3)';
+    action('compare').textContent = 'Krahaso (' + comparison.size + '/4)';
     action('compare').disabled = comparison.size < 2;
     for (const button of grid.querySelectorAll('[data-fav]')) {
       const selected = favorites.has(button.dataset.fav);
@@ -220,7 +220,7 @@ openDetail = function (id) {
               if (match) { comparison.add(match.id); toast('U shtuan dy pjesë me të njëjtin kod OEM.'); }
             }
           }
-          else if (comparison.size < 3) comparison.add(id);
+          else if (comparison.size < 4) comparison.add(id);
           else { toast('Hiq njërën pjesë për të shtuar një tjetër.'); return; }
           refresh();
         });

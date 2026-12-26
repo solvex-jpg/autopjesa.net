@@ -171,7 +171,23 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const asset=base+'/api/media-tools/asset?id='+thread.id+'&message='+message.id;
   assert.equal((await fetch(asset,{headers:{cookie:cookies.Other}})).status,404);
   assert.equal((await fetch(asset,{headers:{cookie:cookies.Shop}})).status,200);
+  const car=await call('Buyer','servicebook/vehicles',{make:'VW',model:'Golf',year:2015,mileage:101000},201);
+  const service={vehicleId:car.id,serviceDate:'2025-01-01',mileage:101000,nextMileage:101450,parts:'Frena',invoice:photo,reminder:true,serviceType:'brakes',oilFilter:false,airFilter:false,fuelFilter:false,cabinFilter:false};
+  await call('Buyer','servicebook/services',service,201);
+  assert.equal((await call('Buyer','servicebook')).vehicles[0].services[0].invoice,photo);
+  assert.equal((await call('Other','servicebook')).vehicles.length,0);
   const newPart=id=>({...listing,id,businessPackageId:'',price:100,quantity:1});
+  const plan={...newPart('planned'),bundle:{parts:['Disk','Filtër'],regular:145},publishAt:Date.now()+60000};
+  await call('Shop','listings',{listings:[plan]},200,'PATCH');
+  assert.equal((await call('Other','listings?id=planned')).listings.length,0);
+  assert.equal((await call('Shop','club/mine')).queue.length,1);
+  await call('Other','club/unschedule',{id:plan.id},404);
+  await call('Shop','club/unschedule',{id:plan.id});
+  await call('Shop','listings',{listings:[{...plan,price:155}]},400,'PATCH');
+  await call('Shop','club/pause',{until:Date.now()+90000});
+  await call('Buyer','orders',{items:[{listingId:listing.id,quantity:1}]},409);
+  await call('Shop','club/pause',{until:0});
+  assert.equal((await call('Shop','club/mine')).until,0);
   await call('Shop','listings',{listings:[newPart('auction'),newPart('flash')]},200,'PATCH');
   await call('Invitee','auth/register',{name:'Guest',email:'guest@example.test',phone:'045123456',password:'test-test-109',invite:'buyer'},201);
   await call('Other','insights/track',{type:'favorite',listingId:'flash',active:true});
@@ -549,4 +565,28 @@ test('Email sign-in codes expire, rotate, limit guesses and can only be consumed
   for(let i=0;i<5;i++)assert.equal((await run('verify',{challenge:fourth.data.challenge,code:'bad'},441000)).status,401);
   assert.equal((await run('verify',{challenge:fourth.data.challenge,code:messages[3].code},442000)).status,401);
   assert.equal((await challenge(memoryStore(),user,'login',{},async()=>{throw Error('offline')})).status,503);
+});
+
+test('Scheduled publishing and per-service reminders fire once, and the dashboard counts completed sales only',()=>{
+  const garage=require('./garage-api');
+  const item={title:'Frena',email:'a',publishAt:500,id:'1'};
+  const state={listings:[],notifications:[],scheduledParts:[item],servicebookVehicles:[{id:'car',ownerEmail:'b',mileage:501}],servicebookEntries:[{vehicleId:'car',reminder:true,next_mileage:1000}]};
+  const calls=[],tick=t=>garage.update(state,[{email:'a'}],x=>calls.push(x.id),t);
+  tick(499);assert.deepEqual(calls,[]);tick(500);tick(501);assert.deepEqual(calls,['1']);
+  assert.equal(state.notifications.length,1);assert.equal(state.notifications[0].userEmail,'b');
+  state.listings.push({...item,id:'2'});
+  state.orders=[{sellerStatuses:{a:'E përfunduar'},items:[{city:'Pejë',sellerEmail:'a',price:7,quantity:2},{sellerEmail:'b',price:4,quantity:3}]}];
+  garage.audit(state,'test','listing','1','Fshehur');
+  const stats=garage.stats(state);
+  assert.equal(stats.history.length,1);assert.equal(stats.duplicates.length,1);
+  assert.equal(stats.cities[0].total,14);
+});
+test('Daily backups retain seven snapshots and exclude sessions',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ap-copy-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  for(const name of ['accounts','sessions','app-state'])fs.writeFileSync(path.join(dir,name+'.json'),'[]');
+  for(let i=1;i<=9;i++)require('./garage-api').backup(dir,Date.UTC(2026,0,i));
+  const list=fs.readdirSync(path.join(dir,'backups')).sort();
+  assert.equal(list.length,7);
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir,'backups',list[0])))),['accounts.json','app-state.json']);
 });

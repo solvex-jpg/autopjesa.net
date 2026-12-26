@@ -1,4 +1,5 @@
 'use strict';
+const garage=require('./garage-api');
 const {canViewReports,customerReport}=require('./reports-api');
 const {randomUUID}=require('node:crypto');
 const {current}=require('./events-api');
@@ -100,10 +101,21 @@ function handle(ctx){
       sentAt:message.created,text:message.text||'',attachment:!!message.kind,closed:false});
     return save();
   }
+  if(path==='/pause'&&!get){
+    if(!Number.isSafeInteger(body.until)||body.until!==0&&(body.until<=now||body.until>now+366*86400000))return fail('Zgjidh afatin e pushimit brenda vitit.');
+    (state.pauses ||= {})[email]=body.until;return save();
+  }
+  if(path==='/unschedule'&&!get){
+    const index=(state.scheduledParts||[]).findIndex(x=>x.email===email&&x.id===body.id);
+    if(index<0)return fail('Postimi nuk u gjet.',404);
+    const [item]=state.scheduledParts.splice(index,1);
+    for(const w of state.rewards?.[me.id]?.weeks||[])w.posts=w.posts.filter(id=>id!==item.id);
+    return save();
+  }
   if(path==='/admin'){
     if(!admin||me.blocked)return fail('Pa qasje.',403);
     if(get)return send(200,{
-      users:users.map(u=>({id:u.id,username:u.username,email:u.email,type:u.accountType,blocked:!!u.blocked})),
+      ...garage.stats(state),users:users.map(u=>({id:u.id,username:u.username,email:u.email,type:u.accountType,blocked:!!u.blocked})),
       messageReports:(shop.messageReports||[]).map(f=>({id:f.id,source:f.source,
         sender:user(f.sender)?.username,reporter:user(f.reporter)?.username,sentAt:f.sentAt,
         text:f.text,attachment:f.attachment,closed:f.closed})).reverse(),
@@ -119,7 +131,8 @@ function handle(ctx){
       target.blocked=!target.blocked;
       ctx.writeAccounts(users);
       if(target.blocked)ctx.logoutAll(target.email);
-      return send(200,{ok:true});
+      garage.audit(state,me.username,kind,id,target.blocked?'Bllokim':'Zhbllokim');
+      return save();
     }
     const entry=({messageReport:shop.messageReports,listing:state.listings,ad:shop.banners,comment:reviews,cases:shop.cases})[kind];
     const row=Array.isArray(entry)&&entry.find(x=>x.id===id);
@@ -128,12 +141,13 @@ function handle(ctx){
     else if(kind==='ad')row.approved=!row.approved;
     else if(kind==='listing')row.adminHidden=!row.adminHidden;
     else row.hidden=!row.hidden;
+    garage.audit(state,me.username,kind,id,kind==='ad'?(row.approved?'Miratuar':'Hequr'):['cases','messageReport'].includes(kind)?(row.closed?'Mbyllur':'Rihapur'):(row.adminHidden||row.hidden?'Fshehur':'Shfaqur'));
     return save();
   }
   if(path==='/mine'&&get){
     const own=orders.filter(o=>o.buyerEmail===email);
     const products=state.listings.filter(x=>x.status!=='sold'&&byEmail(x.email)&&access(byEmail(x.email).id,'stock'));
-    return send(200,{admin,reports,points:points(state,email),business:me.accountType==='business',
+    return send(200,{admin,reports,until:state.pauses?.[email]||0,queue:(state.scheduledParts||[]).filter(x=>x.email===email).map(({id,title,publishAt})=>({id,title,publishAt})),points:points(state,email),business:me.accountType==='business',
       purchases:own.flatMap(o=>o.items.map(x=>({orderId:o.id,id:x.listingId,title:x.title,completed:completed(o,x.sellerEmail)}))),
       staff:shop.staff.filter(x=>x.owner===me.id).map(x=>({...x,name:user(x.member)?.username})),
       stock:products.map(x=>({id:x.id,title:x.title,quantity:x.quantity??1,code:shop.codes.find(c=>c.id===x.id&&c.owner===byEmail(x.email).id)?.code||''})),

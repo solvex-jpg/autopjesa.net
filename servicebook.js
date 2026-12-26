@@ -14,7 +14,7 @@
   headerButton.setAttribute('aria-controls', dialog.id);
   dialog.className = 'site-parts-dialog site-servicebook-dialog';
   dialog.setAttribute('aria-labelledby','site-servicebook-title');
-  dialog.innerHTML = '<div class="site-parts-dialog-head"><h2 id="site-servicebook-title">Vetura ime · Serviset</h2><button type="button" aria-label="Mbyll">×</button></div><p class="site-servicebook-status" role="status"></p><div class="site-servicebook-content"></div>';
+  dialog.innerHTML = '<div class="site-parts-dialog-head"><h2 id="site-servicebook-title">Garazhi im · Serviset</h2><button type="button" aria-label="Mbyll">×</button></div><p class="site-servicebook-status" role="status"></p><div class="site-servicebook-content"></div>';
   document.body.append(dialog);
   const content = dialog.querySelector('.site-servicebook-content');
   const status = dialog.querySelector('.site-servicebook-status');
@@ -60,7 +60,7 @@
       submit.disabled=true; status.textContent='';
       const ticket=version;
       try {
-        const result=await api(path,payload());
+        const result=await api(path,await payload());
         if(path==='/vehicles') selectedId=result.id;
         if(ticket!==version) return;
         await refresh();
@@ -97,6 +97,7 @@
       else toast(error.message);
     }
   }
+  window.openVehicleService=id=>{selectedId=id;return open()};
   headerButton.addEventListener('click',open);
   function render() {
     content.replaceChildren();
@@ -144,6 +145,14 @@
       } catch(error) { status.textContent=error.message; }
     }));
     content.append(summary);
+    const car={...vehicle,make:({vw:'Volkswagen',mercedes:'Mercedes-Benz'})[normalize(vehicle.make)]||vehicle.make};
+    const terms=(latest?.parts||'').split(/[,;\n]/).filter(x=>x.trim()).map(x=>window.listingSearch(x.trim()));
+    const suggestions=listings.filter(x=>x.status!=='sold'&&!x.adminHidden&&stockCount(x)>0&&!(x.pausedUntil>Date.now())&&
+      matchesGarageVehicle(x,car)&&(!x.vehicleYear||Number(x.vehicleYear)===Number(car.year))&&(!terms.length||terms.some(matches=>matches(x)))).slice(0,3);
+    if(suggestions.length){
+      content.append(element('h3','Pjesë të sugjeruara'),element('small','Sipas të dhënave të postimit. Konfirmo kodin OEM me shitësin.'));
+      for(const part of suggestions)content.append(button(part.title+' · '+fmt(part.price),()=>{dialog.close();openDetail(part.id)}));
+    }
     if(state.active) {
       const odometer=element('form',undefined,'site-servicebook-form');
       const input=field(odometer,'Përditëso kilometrat aktualë','mileage','number',String(vehicle.mileage));
@@ -177,8 +186,16 @@
         wrapper.append(select);form.append(wrapper);
       }
       field(form,'Shënime (opsionale)','notes','textarea').maxLength=1000;
+      field(form,'Pjesët e ndërruara','parts').required=false;
+      const due=field(form,'Data e servisit të ardhshëm (opsionale)','dueDate','date');due.required=false;
+      const reminder=field(form,'Më njofto në datën e caktuar ose kur mbeten 500 km','reminder','checkbox');
+      reminder.required=false;reminder.checked=true;
+      const invoice=field(form,'Foto e faturës private (opsionale)','invoice','file');
+      invoice.required=false;invoice.accept='image/png,image/jpeg,image/webp';
       submit(form,'Ruaj servisin');
-      bindSubmit(form,'/services',()=>({
+      bindSubmit(form,'/services',async()=>({
+        parts:form.elements.parts.value,dueDate:due.value,reminder:reminder.checked,
+        invoice:await window.garageInvoice(invoice.files[0]),
         vehicleId:vehicle.id,serviceDate:form.elements.serviceDate.value,serviceType:form.elements.serviceType.value,
         mileage:Number(form.elements.mileage.value),nextMileage:Number(form.elements.nextMileage.value),
         oil:form.elements.oil.value.trim(),notes:form.elements.notes.value.trim(),
@@ -197,6 +214,15 @@
       entry.append(element('p','Servisi i ardhshëm: '+service.next_mileage.toLocaleString('sq-XK')+' km'));
       for(const [key,label] of [['oil_filter','Filtri i vajit'],['air_filter','Filtri i ajrit'],['fuel_filter','Filtri i karburantit'],['cabin_filter','Filtri i kabinës']])
         entry.append(element('span',label+': '+(service[key] ? 'Ndërruar' : 'Nuk është ndërruar')));
+      if(service.parts)entry.append(element('p','Pjesët: '+service.parts));
+      if(service.dueDate)entry.append(element('p','Afati: '+service.dueDate));
+      if(service.invoice){
+        const link=element('a','Shkarko faturën');link.href=service.invoice;link.download='servis-'+service.service_date+'.jpg';entry.append(link);
+      }
+      const query=service.parts||({oil:'vaj',filters:'filtër',brakes:'frena',battery:'bateri',tires:'goma'})[service.service_type];
+      if(query)entry.append(button('Kërko pjesë për këtë servis',()=>{
+        applyVehicle(vehicle,true);dialog.close();document.getElementById('search-input').value=query.split(/[,;\n]/)[0];document.getElementById('search-form').requestSubmit();
+      }));
       if(service.notes) entry.append(element('p',service.notes));
       content.append(entry);
     }

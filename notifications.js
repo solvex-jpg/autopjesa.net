@@ -81,7 +81,8 @@
             await api('/read',{ids:[notification.id]});
             if(ticket!==generation)return;
             refreshBadge();dialog.close();
-            if(notification.buyer_request_id) await window.openBuyerRequests(notification.buyer_request_id);
+            if(notification.type==='service')await window.openVehicleService(notification.vehicleId);
+            else if(notification.buyer_request_id) await window.openBuyerRequests(notification.buyer_request_id);
             else if(notification.wanted_id) await window.openWantedRequest(notification.wanted_id);
             else if(notification.chat_id) await window.openMediaChat(notification.chat_id);
             else if(notification.conversation_id) await window.openStoryInbox();

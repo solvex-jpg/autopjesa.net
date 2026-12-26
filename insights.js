@@ -39,7 +39,10 @@
     pending = pending.then(() => fetch('/api/insights/track', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(event), keepalive: true
-    })).catch(() => {});
+    })).then(async response=>{
+      if(event.type!=='favorite'||!event.active||!currentUser()?.email)return;
+      if(response.ok&&(await response.json()).recorded)toast(translate('Do të njoftohesh kur shitësi ul çmimin.','You’ll be notified when the seller lowers the price.'));
+    }).catch(() => {});
   }
 
   document.addEventListener('click',event=>{
@@ -91,14 +94,25 @@
       header.scope = 'col';
       head.append(header);
     }
+    const sort=create('select','insight-sort');
+    sort.setAttribute('aria-label',translate('Rendit statistikat','Sort statistics'));
+    for(const [key,label] of [['views',translate('Më të shikuarat','Most viewed')],['favorites',translate('Më të ruajturat','Most saved')],['interest',translate('Më të klikuarat','Most clicked')]]){
+      sort.add(new Option(label,key));
+    }
+    content.append(sort);
     const rows = table.createTBody();
-    for (const part of data.parts) {
+    function drawRows(){
+    rows.replaceChildren();
+    for (const part of [...data.parts].sort((a,b)=>b[sort.value]-a[sort.value])) {
       const row = rows.insertRow();
       const title = create('th', '', part.title);
       title.scope = 'row';
       if (part.sold) title.append(create('small', '', translate('Shitur', 'Sold')));
       row.append(title, create('td', '', part.views), create('td', '', part.favorites),create('td','',part.interest));
     }
+    }
+    sort.onchange=drawRows;
+    drawRows();
     content.append(create('p','insights-note',translate('Klikime unike për bisedë, shportë ose blerje.', 'Unique clicks on chat, cart or purchase.')));
     content.append(table, create('p', 'insights-note', translate(
       'Çdo llogari ose shfletues pa hyrje numërohet një herë. Shikimet e tua nuk përfshihen. Ruajtjet tregojnë sa herë pjesët janë aktualisht në të preferuarat.',

@@ -7,13 +7,25 @@ const unavailable=()=>fail(503,'mail_unavailable','Kodi nuk u dërgua. Provo pë
 const configured=()=>Boolean(process.env.RESEND_API_KEY?.trim() && process.env.AUTOPJESA_MAIL_FROM?.trim());
 
 async function send(email,code,recovery=false){
+  return mail(email,{
+    subject:recovery?'Rikthimi i fjalëkalimit në AUTOPJESA.NET':'Kodi i hyrjes në AUTOPJESA.NET',
+      text:recovery?'Kodi për ndryshimin e fjalëkalimit është '+code+'. Vlen 5 minuta. Nëse nuk e kërkove ti, shpërfille mesazhin. Mos ia trego askujt.':'Kodi yt i hyrjes është '+code+'. Vlen për 5 minuta. Mos ia trego askujt. Nëse nuk e kërkove ti, ndrysho fjalëkalimin.'
+  });
+}
+function notifyDevice(email,agent=''){
+  const os=['Android','iPhone','iPad','Windows','Macintosh','Linux'].find(x=>agent.includes(x))||'';
+  const browser=/Edg\//.test(agent)?'Edge':/Firefox|FxiOS/.test(agent)?'Firefox':/Chrome|CriOS/.test(agent)?'Chrome':/Safari/.test(agent)?'Safari':'';
+  const device=[browser,os].filter(Boolean).join(' · ')||'Shfletues i panjohur';
+  const time=new Intl.DateTimeFormat('sq-AL',{timeZone:'Europe/Belgrade',dateStyle:'medium',timeStyle:'short'}).format(new Date());
+  return mail(email,{subject:'Hyrje nga një shfletues i ri në AUTOPJESA.NET',
+    text:'U krye një hyrje në llogarinë tënde nga '+device+' më '+time+' (ora e Kosovës). Nëse ishe ti, nuk kërkohet asnjë veprim. Përndryshe, hap www.autopjesa.net dhe përdor “Ke harruar fjalëkalimin?” për të ndryshuar fjalëkalimin dhe për të mbyllur sesionet aktive. Mos ia trego askujt kodin e hyrjes.'});
+}
+async function mail(email,{subject,text}){
   if(!configured()||!/^([^\s@,;<>]+)@[^\s@,;<>]+$/.test(email))throw Error('mail unavailable');
   const response=await fetch('https://api.resend.com/emails',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
     headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({from:process.env.AUTOPJESA_MAIL_FROM,to:[email],
-      subject:recovery?'Rikthimi i fjalëkalimit në AUTOPJESA.NET':'Kodi i hyrjes në AUTOPJESA.NET',
-      text:recovery?'Kodi për ndryshimin e fjalëkalimit është '+code+'. Vlen 5 minuta. Nëse nuk e kërkove ti, shpërfille mesazhin. Mos ia trego askujt.':'Kodi yt i hyrjes është '+code+'. Vlen për 5 minuta. Mos ia trego askujt. Nëse nuk e kërkove ti, ndrysho fjalëkalimin.'})
+    body:JSON.stringify({from:process.env.AUTOPJESA_MAIL_FROM,to:[email],subject,text})
   });
   if(!response.ok||!(await response.json()).id)throw Error('mail unavailable');
 }
@@ -73,4 +85,4 @@ async function recover(store,account,body){
   const result=await challenge(store,account,'verify',body,send,Date.now(),true);
   return result.verified?result:fail(401,'invalid_reset','Kodi është i pasaktë ose ka skaduar. Kërko kod të ri nëse është e nevojshme.');
 }
-module.exports={challenge,memoryStore,recover};
+module.exports={challenge,memoryStore,recover,notifyDevice};

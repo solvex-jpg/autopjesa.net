@@ -18,9 +18,11 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await new Promise(r=>server.once('listening',r));
   t.after(()=>server.close());
   const base='http://127.0.0.1:'+server.address().port;
-  const cookies={};
+  const cookies={},markers={};
   async function call(user,route,body,status=200,method=body?'POST':'GET'){
     const res=await fetch(base+'/api/'+route,{method,headers:{cookie:cookies[user]||'','content-type':'application/json'},body:JSON.stringify(body)});
+    const marker=res.headers.get('set-cookie')?.match(/ap_browser_[a-f0-9]+=[^;]+/);
+    if(marker)markers[user]=marker[0];
     if(res.headers.get('set-cookie'))cookies[user]=res.headers.get('set-cookie').split(';')[0];
     const data=await res.json();
     assert.equal(res.status,status,route+' '+(data.message||data.error||res.status));return data;
@@ -283,19 +285,21 @@ test('Marketplace integration in an isolated data directory',async t=>{
   assert.equal(cookies.Fresh,undefined);
   assert.equal((await call('Fresh','auth/login',proof)).user.email,signInProfile.email);
   assert.ok(cookies.Fresh);
+  assert.match(emails[1].subject,/shfletues i ri/);
+  assert.ok(markers.Fresh);
   await call('Replay','auth/login',proof,401);
   assert.equal(cookies.Replay,undefined);
   const again=await call('NextDevice','auth/login',signInProfile,202);
   assert.notEqual(again.challenge,result.challenge);
-  assert.equal(emails.length,2);
+  assert.equal(emails.length,3);
   assert.equal(cookies.NextDevice,undefined);
   const email=signInProfile.email;
-  const loginCode=emails[1].text.match(/\b\d{6}\b/)[0];
+  const loginCode=emails[2].text.match(/\b\d{6}\b/)[0];
   const unknown=await call('Guest','auth/recovery',{action:'request',email:'unknown@example.test'},202);
   assert.ok(unknown.challenge);
-  assert.equal(emails.length,2);
+  assert.equal(emails.length,3);
   const pending=await call('Guest','auth/recovery',{action:'request',email},202);
-  const reset={email,action:'reset',newPassword:'changed-password',challenge:pending.challenge,code:emails[2].text.match(/\b\d{6}\b/)[0]};
+  const reset={email,action:'reset',newPassword:'changed-password',challenge:pending.challenge,code:emails[3].text.match(/\b\d{6}\b/)[0]};
   await call('Guest','auth/recovery',{...reset,challenge:again.challenge,code:loginCode},401);
   await call('Guest','auth/login',{email,action:'verify',code:reset.code,challenge:pending.challenge},401);
   await call('Guest','auth/recovery',reset);
@@ -304,7 +308,17 @@ test('Marketplace integration in an isolated data directory',async t=>{
   assert.equal((await call('Login','auth/me')).user,null);
   await call('NextDevice','auth/login',{email,action:'verify',challenge:again.challenge,code:loginCode},401);
   await call('Fresh','auth/login',signInProfile,401);
-  await call('Fresh','auth/login',{email,password:reset.newPassword},202);
+  const changed={email,password:reset.newPassword};
+  const fresh=await call('Fresh','auth/login',changed,202);
+  cookies.Fresh=markers.Fresh;
+  const verifyLast=challenge=>call('Fresh','auth/login',{email,action:'verify',challenge,code:emails.at(-1).text.match(/\b\d{6}\b/)[0]});
+  await verifyLast(fresh.challenge);
+  assert.match(emails.at(-1).subject,/shfletues i ri/);
+  cookies.Fresh=markers.Fresh;
+  const known=await call('Fresh','auth/login',changed,202);
+  const count=emails.length;
+  await verifyLast(known.challenge);
+  assert.equal(emails.length,count);
 
 });
 
@@ -464,6 +478,10 @@ test('Generation, version and engine are independent search terms',()=>{
   }
   for(const query of ['Golf 6','Golf 7 · GTD','Golf 7 · ⚙ 2.0 TDI'])assert.equal(matches('Volkswagen',query,golf),false);
   assert.ok(matches('Volkswagen','Golf 7',{model:'Golf VII'}));
+  assert.ok(matches('Volkswagen','Golf',{model:'Golf7'}));
+  assert.ok(matches('Mercedes-Benz','E-Class',{model:'E Class W213'}));
+  assert.equal(matches('BMW','X1',{model:'X10'}),false);
+  assert.equal(matches('Audi','A1',{model:'A10'}),false);
   assert.ok(matches('Mercedes-Benz','E-Class W212',{model:'E-Class W212, 2013'}));
   assert.equal(matches('Volkswagen','Passat B5',{model:'Passat B5.5'}),false);
   assert.deepEqual(years('2008 2 · 2021'),[2021]);

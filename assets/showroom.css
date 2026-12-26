@@ -106,3 +106,38 @@ html[data-theme] body #zgjedh-makinen select:disabled {opacity:1;color:var(--sec
   html[data-theme] body #zgjedh-makinen select {font-size:12px;padding-left:6px}
   html[data-theme] body #zgjedh-makinen #vehicle-search {font-size:12px}
 }
+
+/* Search and vehicle selection */
+html[data-theme] body .hero {background:radial-gradient(ellipse at 77% 48%,#292f39 0%,#101216 52%,#0b0c10 87%)}
+html[data-theme] body .hero #search-form {border:1px solid #ffffffbf;box-shadow:0 8px 24px #0003;transition:box-shadow .18s}
+html[data-theme] body .hero #search-form #ap-camera {width:44px;height:42px;background:#f0f2f5;color:#19232f;border-radius:10px}
+html[data-theme] body .hero #search-form #ap-camera:hover {background:#ffe2d7;color:#962d0a}
+html[data-theme] body .hero .ap-quick {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start}
+html[data-theme] body .hero .ap-quick :is(a,#search-ai-button) {display:inline-flex;align-items:center;justify-content:center;background:#ffffff0b;border:1px solid #ffffff2b;border-radius:10px;min-height:42px;padding:8px 12px;color:#fafafa;gap:7px}
+html[data-theme] body .hero .ap-quick :is(a,#search-ai-button):hover {background:#ffffff19;border-color:#ff946d;color:white}
+.photo-progress:not([hidden]) {display:block;margin-top:10px;font-size:13px;color:#fff}
+.fit-note {display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.4;font-weight:650;margin:5px 0}
+.fit-note:before {content:'';width:8px;height:8px;background:#27b582;border-radius:50%;flex:none}
+.fit-note.incomplete:before {background:#f39c30}
+.insight-sort {min-height:42px;border:1px solid var(--stroke);border-radius:9px;background:var(--surface);color:inherit;font:inherit;padding:6px 12px;margin-top:12px;max-width:100%}
+@media(max-width:1050px){
+ html[data-theme] body .hero .ap-quick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ html[data-theme] body .hero .ap-quick :is(a,#search-ai-button) {padding:6px 3px;flex-direction:column;white-space:normal;text-align:center;font-size:12px;line-height:1.2;min-height:58px}
+ html[data-theme] body .hero .ap-quick svg {display:block;width:18px;height:18px}
+}
+@media(max-width:650px){
+ html[data-theme] body .hero #search-form {gap:5px;padding:4px 4px 4px 12px}
+ html[data-theme] body .hero #search-form > svg {display:none}
+ html[data-theme] body .hero #search-form button[type=submit] {padding-inline:13px;min-height:42px}
+ html[data-theme] body .hero #search-form #search-input {min-width:0;flex:1}
+ html[data-theme] body #zgjedh-makinen select {min-height:44px;font-size:16px}
+ html[data-theme] body #zgjedh-makinen #vehicle-search {min-height:46px}
+ .hero .ap-stage {height:44%}
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-theme] body .hero *,html[data-theme] body .listing-card * {animation:none!important;transition:none!important}
+}
+.site-saved-row .saved-offer {display:flex;flex-wrap:wrap;gap:10px;font-weight:700;font-size:13px;margin-top:5px}
+.site-saved-row .saved-offer s {font-weight:400;opacity:.8}
+.site-saved-row .saved-offer:before {content:'';width:8px;height:8px;align-self:center;border-radius:50%;background:#27b582}
+@media(max-width:350px){html[data-theme] body .hero #search-form #search-input::placeholder{font-size:10px}}

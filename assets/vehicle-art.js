@@ -448,10 +448,13 @@
         glow.addColorStop(0,color);glow.addColorStop(1,'transparent');
         ctx.globalAlpha=opacity;ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
       }
+      const badge=layout.key.split(' ')[0];
+      const duration=badge==='BMW'?.78:badge==='Volkswagen'?.84:badge==='Mercedes-Benz'?.92:1;
       function frame(now){
         if(!canvas.isConnected)return;
-        const t=motion.matches||!animate?2:Math.max(0,(now-initial)/1000);
-        const travel=515*Math.pow(1-Math.min(1,t/1.08),3);
+        const t=motion.matches||!animate?2:Math.max(0,(now-initial)/(1000*duration));
+        const progress=Math.min(1,t/1.08);
+        const travel=515*(1-progress)**3*(1+progress);
         const settle=t>.59&&t<1.19?Math.sin((t-.59)*10.47)*(1.19-t)*4:0;
         ctx.setTransform(canvas.width/1902,0,0,canvas.height/827,0,0);
         ctx.fillStyle='#090c11';ctx.fillRect(0,0,1902,827);
@@ -475,6 +478,19 @@
         const light=Math.min(1,Math.max(0,(t-.72)*5));
         const flash=Math.exp(-Math.pow((t-1.01)/.16,2));
         const warm=layout.year>0&&layout.year<2011;
+        if(!warm&&['BMW','Mercedes-Benz','Volkswagen'].includes(badge)){
+          const pulse=Math.min(1,Math.max(0,(t-.64)*5));
+          if(badge==='BMW'){
+            for(const dx of [-10,10]){
+              ctx.save();ctx.strokeStyle='#e6f6ff';ctx.globalAlpha=pulse*.84;
+              ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx+dx,hy+settle,7,.1,Math.PI-.1);ctx.stroke();ctx.restore();
+            }
+          }else{
+            ctx.save();ctx.strokeStyle='#d9f5ff';ctx.lineCap='round';ctx.lineWidth=2;
+            ctx.globalAlpha=pulse*.92;ctx.beginPath();ctx.moveTo(hx-17,hy+settle);
+            ctx.lineTo(hx-17+38*pulse,hy+settle-(badge==='Mercedes-Benz'?9:3)*pulse);ctx.stroke();ctx.restore();
+          }
+        }
         softLight(hx,hy,66,19,warm?'#ffe4ac':'#b8e6ff',light*.56+flash*.36);
         softLight(hx,hy,138,3,warm?'#fff6d4':'#d4f6ff',light*.32+flash*.47);
         softLight(hx-48,hy+8,99,36,warm?'#ffbc67':'#67bdff',light*.19);

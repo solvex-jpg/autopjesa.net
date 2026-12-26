@@ -85,7 +85,9 @@
       if(vehicleFilter?.make){
         const info=document.createElement('p');
         info.className='club-match';
-        info.textContent=(compatibleWithVehicle(x)?'Përputhet me filtrin · ':'Nuk përputhet me filtrin · ')+[vehicleFilter.make,vehicleFilter.model,vehicleFilter.year].filter(Boolean).join(' ')+'. Konfirmo kodin OEM me shitësin.';
+        const missing=vehicleFilter.year&&!window.vehicleOptions.years(x.model).length;
+        const label=!compatibleWithVehicle(x)?tr('Nuk përputhet me filtrin','Outside your filter'):missing?tr('Viti mungon te postimi','Year missing from listing'):tr('Përputhet me filtrat','Matches your filters');
+        info.textContent=label+' · '+[vehicleFilter.make,vehicleFilter.model,vehicleFilter.year].filter(Boolean).join(' ')+'. '+tr('Konfirmo me shitësin vitin dhe kodin OEM','Confirm the year and OEM code with the seller')+(x.oem?' ('+x.oem+')':'')+'.';
         box.before(info);
       }
     }

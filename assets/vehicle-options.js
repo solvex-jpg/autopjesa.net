@@ -59,7 +59,22 @@
     const listing=[item.model,item.title].map(words);
     const contains=term=>listing.some(text=>(' '+text+' ').includes(' '+words(term)+' '));
     if(!details.every(contains))return false;
-    if(!code)return listing.some(s=>s.replace(/\W/g,'').includes(words(name).replace(/\W/g,'')));
+    if(!code){
+      // A1 and X1 must not match A10, X10 or a substring of another model.
+      const compact=words(name).replaceAll(' ','');
+      return contains(name)||listing.some(text=>{
+        const tokens=text.split(' ');
+        return tokens.some((_,start)=>{
+          let joined='';
+          for(let j=start;j<tokens.length&&joined.length<compact.length;j++){
+            joined+=tokens[j];
+            if(joined===compact)return true;
+            if(compact==='golf'&&/^golf(?:mk)?(?:[1-8]|i{1,3}|iv|vi{0,3})$/.test(joined))return true;
+          }
+          return false;
+        });
+      });
+    }
     if(/^Golf [1-8]$/.test(name)){
       const roman=['','i','ii','iii','iv','v','vi','vii','viii'][+code];
       return listing.some(s=>new RegExp('\\bgolf *(?:mk *)?(?:'+code+'|'+roman+')(?![a-z0-9]|[.]\\d)').test(s));

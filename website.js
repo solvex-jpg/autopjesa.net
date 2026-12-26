@@ -263,15 +263,27 @@ openDetail = function (id) {
     dialog.querySelector('h2').textContent = title;
     if (!dialog.open) dialog.showModal();
   }
+  function saving(part) {
+    const before=Number(part.discountFrom), now=Number(part.price);
+    return Number.isFinite(before)&&now>=0&&before>now?before-now:0;
+  }
   function showSaved() {
     dialogContent.replaceChildren();
-    const parts = Array.from(favorites, available).filter(Boolean);
+    const parts = Array.from(favorites, available).filter(Boolean).sort((a,b)=>saving(b)-saving(a));
     if (!parts.length) dialogContent.textContent = 'Shtyp zemrën te një pjesë për ta ruajtur këtu.';
     for (const part of parts) {
       const row = document.createElement('div');
       row.className = 'site-saved-row';
       const open = document.createElement('button');
       open.textContent = part.title + ' · ' + fmt(part.price);
+      if(saving(part)){
+        const badge=document.createElement('span');
+        badge.className='saved-offer';
+        const old=document.createElement('s');
+        old.textContent=fmt(part.discountFrom);
+        badge.append(old,(document.documentElement.lang==='en'?'Save ':'Kursen ')+fmt(saving(part)));
+        open.append(badge);
+      }
       open.addEventListener('click', () => { dialog.close(); openDetail(part.id); });
       const remove = document.createElement('button');
       remove.textContent = 'Hiqe';

@@ -93,12 +93,26 @@ function sessionCookie(request) {
   return session.email;
 }
 
-function startSession(response, account) {
+// A browser marker never grants access or replaces the login challenge.
+function startSession(response, account, request, registration=false) {
   const token = crypto.randomBytes(32).toString('base64url');
   sessions.set(crypto.createHash('sha256').update(token).digest('hex'), { email: account.email, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 });
   writeSessions();
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  response.setHeader('set-cookie', `autopjese_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${secure}`);
+  const name='ap_browser_'+crypto.createHash('sha256').update(account.id).digest('hex').slice(0,16);
+  const marker=String(request.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||'';
+  const sign=value=>crypto.createHmac('sha256',account.passwordHash).update('browser:'+account.email+':'+value).digest('hex');
+  const [nonce,until,proof]=marker.split('.');
+  const known=/^[a-f0-9]{32}$/.test(nonce)&&Number(until)>Date.now()&&safeEqual(sign(nonce+'.'+until),proof);
+  const value=crypto.randomBytes(16).toString('hex')+'.'+(Date.now()+180*86400000);
+  const attrs='; HttpOnly; SameSite=Lax; Path=/'+secure;
+  response.setHeader('set-cookie', [
+    'autopjese_session='+token+attrs+'; Max-Age=2592000',
+    name+'='+value+'.'+sign(value)+attrs+'; Max-Age=15552000'
+  ]);
+  if(!registration&&!known)loginCodes.notifyDevice(account.email,request.headers['user-agent'])
+    .catch(()=>console.warn('Could not deliver new browser alert'));
+
 }
 
 function writeSessions() {
@@ -1067,7 +1081,7 @@ async function handleApi(request, response, url) {
     accounts.push(account);
     usernames.assign(accounts);
     writeAccounts(accounts);
-    startSession(response, account);
+    startSession(response, account, request, true);
     return json(response, 201, { user: publicAccount(account) });
   }
 
@@ -1105,7 +1119,7 @@ async function handleApi(request, response, url) {
       const result=await loginCodes.challenge(codeStore,account,'login',body);
       return json(response,result.status,result.data);
     }
-    startSession(response, account);
+    startSession(response, account, request);
     return json(response, 200, { user: publicAccount(account) });
   }
 

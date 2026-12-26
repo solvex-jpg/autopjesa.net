@@ -7,6 +7,9 @@
   button.title=tr('Kërkim me foto','Search by photo');button.setAttribute('aria-label',button.title);
   el('search-input').after(button);document.body.append(photo);
   button.onclick=window.openPhotoSearch=()=>photo.click();
+  const status=document.createElement('span');
+  status.className='photo-progress';status.setAttribute('role','status');status.hidden=true;
+  el('search-form').after(status);
   let model;
   async function vision(){
     if(!window.tf)await new Promise((ok,fail)=>{
@@ -64,6 +67,7 @@
     if(file.size>8*1024*1024)return toast('Fotoja duhet të jetë deri në 8 MB.');
     const url=URL.createObjectURL(file),ticket=++searchVersion;
     button.disabled=true;button.textContent='…';
+    status.hidden=false;status.textContent=tr('Po krahasoj foton në pajisjen tënde…','Comparing the photo on your device…');
     try{
       const input=await load(url),atlas=await load('assets/garage-parts.png');
       let embed,features;
@@ -74,7 +78,7 @@
       const coords=[[1,0],[0,1],[2,1],[0,0],[2,0],[1,1]],results=[];
       for(const x of listings){
         if(ticket!==searchVersion)return;
-        if(x.status==='sold')continue;
+        if(x.status==='sold'||!compatibleWithVehicle(x))continue;
         try{
           const index=Number(x.id.split('-')[1])-1;
           const tile=!x.email&&coords[index];
@@ -95,7 +99,8 @@
             }
           }
           if(features){
-            const vector=await embed(candidate,...(tile?[...tile,3,2]:[]));
+            let vector;
+            try{vector=await embed(candidate,...(tile?[...tile,3,2]:[]))}catch{results.push([x.id,distance/(1+distance)]);continue}
             const cosine=vector.reduce((a,b,i)=>a+b*features[i],0);
             distance=.8*(1-cosine)+.2*distance/(1+distance);
           }
@@ -103,13 +108,13 @@
         }catch{}
       }
       if(ticket!==searchVersion)return;
-      if(!results.length)return toast('Nuk ka fotografi për krahasim.');
-      clearListingFilters();
+      if(!results.length)return toast(vehicleFilter?tr('Nuk ka foto për këtë veturë. Ndrysho filtrin e veturës.','No photos for this car. Change the vehicle filter.'):tr('Nuk ka fotografi për krahasim.','No photos to compare.'));
+      searchTerm='';el('search-input').value='';
       window.photoMatches=new Map(results.sort((a,b)=>a[1]-b[1]).slice(0,12));
       el('sort-button').value='recent';renderListings();showListingResults();
       toast('Renditur sipas fotos. Verifiko përputhjen me shitësin.');
     }catch{toast('Fotoja nuk u lexua. Provo JPG ose PNG.')}
-    finally{URL.revokeObjectURL(url);button.disabled=false;button.innerHTML=camera}
+    finally{status.hidden=true;URL.revokeObjectURL(url);button.disabled=false;button.innerHTML=camera}
   };
   if(location.protocol==='file:')return;
   async function api(route,body){

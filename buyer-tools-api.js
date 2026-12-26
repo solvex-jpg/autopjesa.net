@@ -82,7 +82,7 @@ function matchesWanted(item, wanted) {
 function matchWanted(state, listing, specific) {
   if (!listing?.email || !numberInStock(listing)) return;
   for (const wanted of specific ? [specific] : state.wantedRequests || []) {
-    if (!wanted.autoMatch || wanted.acceptedId || !liveRequest(wanted) || wanted.email === listing.email) continue;
+    if (!wanted.autoMatch || (wanted.bidUntil&&Date.now()>=wanted.bidUntil) || wanted.acceptedId || !liveRequest(wanted) || wanted.email === listing.email) continue;
     const matches = wanted.matches ||= [];
     if (matches.some(match => match.sellerEmail === listing.email)) continue;
     if (!matchesWanted(listing, wanted) || !availableStock(state, listing, wanted.email)) continue;
@@ -90,6 +90,14 @@ function matchWanted(state, listing, specific) {
     notify(state, listing.email, { type: 'wanted-match', wanted_id: wanted.id,
       message: 'Një blerës po kërkon ' + wanted.title + '. Mund t’i ofrosh ' + listing.title + '.' });
   }
+}
+
+function bestBid(state,wanted,offers){
+  const byId=new Map(state.listings.map(p=>[p.id,p]));
+  return offers.filter(o=>{
+    const p=byId.get(o.listingId);
+    return p?.email===o.sellerEmail&&Number(p.price)>=o.priceEUR&&availableStock(state,p,wanted.email)>0;
+  }).sort((a,b)=>a.priceEUR-b.priceEUR)[0];
 }
 
 function wantedView(state, email) {
@@ -105,7 +113,7 @@ function wantedView(state, email) {
     delete publicFields.acceptedId;
     const match = matches.find(row => row.sellerEmail === email);
     return [{
-      ...publicFields, closed: Boolean(wanted.acceptedId), offerCount: offers.length,
+      ...publicFields, ...(wanted.bidUntil?{bestPrice:bestBid(state,wanted,offers)?.priceEUR??null}:{}), closed: Boolean(wanted.acceptedId), offerCount: offers.length,
       ...(own ? { sellerCount: matches.length } : match ? { suggested: match.listingId } : {}),
       offers: mine.map(offer => {
         const listing = byId.get(offer.listingId);
@@ -126,6 +134,10 @@ function buildWanted(source, email, name, id = randomUUID()) {
     make: clean(source?.make, 50), model: clean(source?.model, 60), category: clean(source?.category, 50),
     year: clean(source?.year, 4), city: clean(source?.city, 50), oem: clean(source?.oem, 40).toUpperCase()
   };
+  if(source?.bidHours){
+    if(![24,48,72].includes(source.bidHours))return null;
+    entry.bidUntil=entry.created+source.bidHours*3600000;
+  }
   if (!entry.title || !entry.city || !entry.category || !entry.make ||
     (entry.year && !/^(18|19|20)\d\d$/.test(entry.year))) return null;
   return entry;
@@ -193,9 +205,14 @@ function handleWanted({ request, response, url, state, email, body, json, writeA
     if (!(priceEUR > 0 && priceEUR <= Number(product.price) && priceEUR <= 1000000 && Math.round(priceEUR * 100) / 100 === priceEUR)) {
       return fail(400, 'invalid_offer', 'Oferta duhet të jetë pozitive dhe të mos e tejkalojë çmimin e postimit.');
     }
-    if (state.wantedOffers.some(entry => entry.requestId === wanted.id && entry.sellerEmail === email && entry.listingId === product.id)) {
-      return fail(409,'duplicate_offer','Ke dërguar ofertë për këtë pjesë.');
-    }
+    const bids=state.wantedOffers.filter(row=>row.requestId===wanted.id);
+    const prior=bids.find(row=>row.sellerEmail===email&&(wanted.bidUntil||row.listingId===product.id));
+    let leader;
+    if(wanted.bidUntil){
+      if(Date.now()>=wanted.bidUntil)return fail(409,'expired','Ka përfunduar afati për uljen e çmimit.');
+      leader=bestBid(state,wanted,bids);
+      if(leader&&priceEUR>=leader.priceEUR)return fail(409,'outbid','Vendos një çmim nën '+leader.priceEUR.toFixed(2)+' € për pjesën, pa postë dhe montim.');
+    }else if(prior)return fail(409,'duplicate_offer','Ke dërguar ofertë për këtë pjesë.');
     const offer = {
       id: randomUUID(), requestId: wanted.id, listingId: product.id, sellerEmail: email, sellerName: accountDisplayName(email),
       productTitle: clean(product.title,120), condition: clean(product.condition,30),
@@ -204,7 +221,10 @@ function handleWanted({ request, response, url, state, email, body, json, writeA
       installationAvailable: Boolean(product.installationAvailable), installationPrice: Math.max(0, Number(product.installationPrice) || 0),
       priceEUR, message: clean(body.message,300), created: Date.now()
     };
+    if(prior)state.wantedOffers.splice(state.wantedOffers.indexOf(prior),1);
     state.wantedOffers.push(offer);
+    if(leader&&leader.sellerEmail!==email)notify(state,leader.sellerEmail,{type:'wanted-offer',wanted_id:wanted.id,
+      message:'Një shitës ofroi '+priceEUR.toFixed(2)+' € për '+wanted.title+'. Mund ta ulësh ofertën deri në përfundim të ankandit.'});
     notify(state, wanted.email, {type:'wanted-offer', wanted_id:wanted.id,
       message: offer.sellerName + ' ofroi ' + offer.productTitle + ' për ' + priceEUR.toFixed(2) + ' €.'});
     writeAppState(state);

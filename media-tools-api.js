@@ -251,6 +251,17 @@ function handleMedia({ request, response, url, state, email, body, json, writeAp
   const message = { id: randomUUID(), created, text, senderEmail: email };
   if (attachment) { message.kind = attachment.kind; message.mime = attachment.mime; }
   thread.messages.push(message);
+  if(email===thread.buyerEmail && created-(thread.lastAway||0)>=12*3600000){
+    const local=new Intl.DateTimeFormat('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Europe/Belgrade'}).formatToParts(new Date(created));
+    const {weekday,hour,minute}=Object.fromEntries(local.map(p=>[p.type,p.value]));
+    const schedule=accounts.get(thread.sellerEmail)?.workHours?.[weekday.toLowerCase()];
+    const now=hour+':'+minute;
+    if(schedule?.closed||(schedule?.open&&schedule.close&&(now<schedule.open||now>=schedule.close))){
+      thread.lastAway=created;
+      thread.messages.push({id:randomUUID(),created:created+1,senderEmail:thread.sellerEmail,
+        text:'Përgjigje automatike · Aktualisht jemi jashtë orarit të punës. Mesazhi yt u pranua.'});
+    }
+  }
   notify(state, thread, message, display(email));
   if (attachment) saveAsset(state, writeAppState, attachment.bytes, message, 'asset');
   else writeAppState(state);

@@ -12,10 +12,18 @@ async function send(email,code,recovery=false){
       text:recovery?'Kodi për ndryshimin e fjalëkalimit është '+code+'. Vlen 5 minuta. Nëse nuk e kërkove ti, shpërfille mesazhin. Mos ia trego askujt.':'Kodi yt i hyrjes është '+code+'. Vlen për 5 minuta. Mos ia trego askujt. Nëse nuk e kërkove ti, ndrysho fjalëkalimin.'
   });
 }
-function notifyDevice(email,agent=''){
+function deviceName(agent=''){
   const os=['Android','iPhone','iPad','Windows','Macintosh','Linux'].find(x=>agent.includes(x))||'';
   const browser=/Edg\//.test(agent)?'Edge':/Firefox|FxiOS/.test(agent)?'Firefox':/Chrome|CriOS/.test(agent)?'Chrome':/Safari/.test(agent)?'Safari':'';
-  const device=[browser,os].filter(Boolean).join(' · ')||'Shfletues i panjohur';
+  return [browser,os].filter(Boolean).join(' · ')||'Shfletues i panjohur';
+}
+function accountAlert(email,field){
+  const what=field==='password'?'Fjalëkalimi':'Emaili';
+  return mail(email,{subject:what+' i llogarisë u ndryshua në AUTOPJESA.NET',
+    text:what+' i llogarisë tënde u ndryshua. Nëse nuk ishe ti, kontakto menjëherë administratën e AUTOPJESA.NET. Mos ia jep askujt kodin tënd.'});
+}
+function notifyDevice(email,agent){
+  const device=deviceName(agent);
   const time=new Intl.DateTimeFormat('sq-AL',{timeZone:'Europe/Belgrade',dateStyle:'medium',timeStyle:'short'}).format(new Date());
   return mail(email,{subject:'Hyrje nga një shfletues i ri në AUTOPJESA.NET',
     text:'U krye një hyrje në llogarinë tënde nga '+device+' më '+time+' (ora e Kosovës). Nëse ishe ti, nuk kërkohet asnjë veprim. Përndryshe, hap www.autopjesa.net dhe përdor “Ke harruar fjalëkalimin?” për të ndryshuar fjalëkalimin dhe për të mbyllur sesionet aktive. Mos ia trego askujt kodin e hyrjes.'});
@@ -85,4 +93,4 @@ async function recover(store,account,body){
   const result=await challenge(store,account,'verify',body,send,Date.now(),true);
   return result.verified?result:fail(401,'invalid_reset','Kodi është i pasaktë ose ka skaduar. Kërko kod të ri nëse është e nevojshme.');
 }
-module.exports={challenge,memoryStore,recover,notifyDevice};
+module.exports={challenge,memoryStore,recover,notifyDevice,deviceName,accountAlert};

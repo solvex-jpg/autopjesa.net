@@ -84,6 +84,11 @@ function publicAccount(account) {
   return {...safeAccount,twoFactor:true};
 }
 
+function sessionKey(request) {
+  const raw=String(request.headers.cookie||'').split(';').map(k=>k.trim()).find(k=>k.startsWith('autopjese_session='));
+  return crypto.createHash('sha256').update(raw?.slice('autopjese_session='.length)||'').digest('hex');
+}
+
 function sessionCookie(request) {
   const token = String(request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('autopjese_session='))?.slice('autopjese_session='.length);
   if (!token) return null;
@@ -96,7 +101,7 @@ function sessionCookie(request) {
 // A browser marker never grants access or replaces the login challenge.
 function startSession(response, account, request, registration=false) {
   const token = crypto.randomBytes(32).toString('base64url');
-  sessions.set(crypto.createHash('sha256').update(token).digest('hex'), { email: account.email, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 });
+  sessions.set(crypto.createHash('sha256').update(token).digest('hex'), { id:crypto.randomUUID(), label:loginCodes.deviceName(request.headers['user-agent']), started:Date.now(), email: account.email, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 });
   writeSessions();
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   const name='ap_browser_'+crypto.createHash('sha256').update(account.id).digest('hex').slice(0,16);
@@ -1102,6 +1107,7 @@ async function handleApi(request, response, url) {
     for(const [token,session] of sessions)if(session.email===email)sessions.delete(token);
     writeSessions();
     writeAccounts(accounts);
+    loginCodes.accountAlert(email,'password').catch(()=>console.warn('Password alert delivery failed'));
     return json(response,200,{ok:true});
   }
 
@@ -1128,6 +1134,30 @@ async function handleApi(request, response, url) {
     const account = email && readAccounts().find(item => item.email === email);
     if (!account) return json(response, 200, { user: null });
     return json(response, 200, { user: publicAccount(account) });
+  }
+
+  if(url.pathname==='/api/auth/sessions'&&['GET','POST'].includes(request.method)){
+    const email=sessionCookie(request);
+    if(!email)return json(response,401,{error:'not_signed_in'});
+    const current=sessionKey(request);
+    if(request.method==='POST'){
+      let body;
+      try{body=await readBody(request,1024)}catch{return json(response,400,{error:'invalid_request'})}
+      const target=[...sessions].find(([key,row])=>key!==current&&row.email===email&&row.id&&row.id===body?.id);
+      if(!target)return json(response,404,{error:'session_missing',message:'Sesioni nuk është aktiv.'});
+      sessions.delete(target[0]);
+      writeSessions();
+      push.forget(target[0],readAppState,writeAppState);
+    }
+    let changed=false;
+    const devices=[];
+    for(const [key,row] of sessions){
+      if(row.email!==email||row.expiresAt<=Date.now())continue;
+      if(!row.id){row.id=crypto.randomUUID();changed=true}
+      devices.push({id:row.id,current:key===current,label:row.label||'Shfletues',started:row.started||row.expiresAt-30*86400000});
+    }
+    if(changed)writeSessions();
+    return json(response,200,{devices});
   }
 
   if (url.pathname === '/api/auth/logout' && request.method === 'POST') {
@@ -1205,6 +1235,7 @@ async function handleApi(request, response, url) {
       writeAppState(state);
     }
     writeAccounts(accounts);
+    if(newEmail!==email)loginCodes.accountAlert(email,'email').catch(()=>console.warn('Address alert delivery failed'));
     return json(response, 200, { user: publicAccount(account) });
   }
 

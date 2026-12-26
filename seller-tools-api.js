@@ -68,7 +68,7 @@ function settingsView(state, settings) {
     .map(({ id, title, quantity, price }) => ({ id, title, quantity: Number(quantity ?? 1), price: Number(price) || 0 }));
   const own = new Set(products.map(item => item.id));
   const { slug, bio, threshold, coupons, tiers } = settings;
-  return { slug, bio, threshold, coupons, tiers: tiers.filter(tier => own.has(tier.listingId)), products };
+  return { costs:settings.costs||[], slug, bio, threshold, coupons, tiers: tiers.filter(tier => own.has(tier.listingId)), products };
 }
 
 function handle(ctx) {
@@ -172,6 +172,11 @@ function handle(ctx) {
     if (typeof body.bio !== 'string' || body.bio.length > 300) return fail('invalid_bio');
     settings.slug = slug;
     settings.bio = body.bio.trim();
+  } else if(body.action==='cost'){
+    if(!state.listings.some(item=>item.email===email&&item.id===body.listingId))return fail('missing_listing',404);
+    if(![body.supply,body.expense].every(v=>Number.isFinite(v)&&v>=0&&v<=1000000&&Math.round(v*100)/100===v))return fail('invalid_cost');
+    settings.costs=(settings.costs||[]).filter(row=>row.id!==body.listingId);
+    settings.costs.push({id:body.listingId,supply:body.supply,expense:body.expense});
   } else if (body.action === 'threshold') {
     if (!Number.isInteger(body.threshold) || body.threshold < 0 || body.threshold > 9999) return fail('invalid_threshold');
     settings.threshold = body.threshold;

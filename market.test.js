@@ -86,6 +86,31 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await buy('Buyer',{couponCode:'UNKNOWN'},409);
   assert.equal((await buy('Buyer',{quantity:2,couponCode:'SAVE20'})).order.total,160);
   assert.equal((await buy('Other',{quantity:2})).order.total,170);
+  await settings({action:'cost',listingId,supply:45,expense:3});
+  assert.equal((await call('Shop','seller-tools')).costs[0].supply,45);
+  assert.equal((await call('Other','seller-tools')).costs.length,0);
+  await call('Other','seller-tools',{action:'cost',listingId,supply:1,expense:1},404,'PATCH');
+  const reverseBid=await call('Buyer','wanted',{...listing,bidHours:24},201);
+  const sendBid=(user,id,priceEUR,status=201)=>call(user,'wanted/offers',{requestId:reverseBid.id,listingId:id,priceEUR},status);
+  const opening=await sendBid('Shop',listingId,85);
+  await sendBid('Shop',listingId,86,409);
+  await sendBid('Buyer',listingId,81,403);
+  const rival={...listing,email:'other@example.test',id:'rival-bid-item',businessPackageId:'',seller:'Other'};
+  await call('Other','listings',{listings:[rival]},200,'PATCH');
+  await sendBid('Other',rival.id,85,409);
+  await sendBid('Other',rival.id,84);
+  await sendBid('Shop',listingId,82);
+  const visibleBid=(await call('Other','wanted')).requests.find(x=>x.id===reverseBid.id);
+  assert.equal(visibleBid.bestPrice,82);
+  assert.equal(visibleBid.offers.length,1);
+  assert.equal(visibleBid.offerCount,2);
+  await call('Buyer','wanted/choose',{requestId:reverseBid.id,offerId:opening.offer.id},404);
+  const expire=JSON.parse(fs.readFileSync(file));
+  expire.wantedRequests.find(x=>x.id===reverseBid.id).bidUntil=Date.now()-100;
+  fs.writeFileSync(file,JSON.stringify(expire));
+  await sendBid('Shop',listingId,80,409);
+  await call('Buyer','wanted/remove',{requestId:reverseBid.id});
+  await call('Other','listings',{listings:[]},200,'PUT');
   const req=await call('Buyer','wanted',{...listing,autoMatch:true},201);
   assert.equal(req.sellerCount,1);
   const {offer}=await call('Shop','wanted/offers',{requestId:req.id,listingId,priceEUR:77},201);
@@ -93,9 +118,14 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const deal=await buy('Buyer',{offerId:dealId});
   assert.equal(deal.order.total,77);assert.equal(deal.order.items[0].wantedTerms.warrantyMonths,6);
   await buy('Buyer',{offerId:dealId},409);
+  const closedWeek=Object.fromEntries('mon tue wed thu fri sat sun'.split(' ').map(day=>[day,{closed:true}]));
+  await call('Shop','auth/profile',{name:'Shop',email:listing.email,phone:'044000000',workHours:closedWeek},200,'PATCH');
   const {thread}=await call('Buyer','media-tools/message',{context:listingId,sellerEmail:listing.email,text:'Përshëndetje'});
   await call('Other','media-tools/messages?id='+thread.id,undefined,404);
   assert.equal((await call('Shop','media-tools/messages?id='+thread.id)).messages[0].text,'Përshëndetje');
+  await call('Buyer','media-tools/message',{id:thread.id,text:'A ka stok?'});
+  const replies=(await call('Buyer','media-tools/messages?id='+thread.id)).messages.filter(m=>m.text.startsWith('Përgjigje automatike'));
+  assert.equal(replies.length,1);
   const incoming=(await call('Shop','media-tools/messages?id='+thread.id)).messages[0];
   const flag={source:'chat',threadId:thread.id,messageId:incoming.id,text:'forged'};
   await call('Guest','club/report-message',flag,401);
@@ -287,6 +317,13 @@ test('Marketplace integration in an isolated data directory',async t=>{
   assert.ok(cookies.Fresh);
   assert.match(emails[1].subject,/shfletues i ri/);
   assert.ok(markers.Fresh);
+  const activeSessions=(await call('Fresh','auth/sessions')).devices;
+  assert.equal(activeSessions.length,2);
+  const target=activeSessions.find(x=>!x.current);
+  await call('Other','auth/sessions',{id:target.id},404);
+  await call('Fresh','auth/sessions',{id:activeSessions.find(x=>x.current).id},404);
+  assert.equal((await call('Fresh','auth/sessions',{id:target.id})).devices.length,1);
+  assert.equal((await call('Login','auth/me')).user,null);
   await call('Replay','auth/login',proof,401);
   assert.equal(cookies.Replay,undefined);
   const again=await call('NextDevice','auth/login',signInProfile,202);
@@ -303,6 +340,7 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await call('Guest','auth/recovery',{...reset,challenge:again.challenge,code:loginCode},401);
   await call('Guest','auth/login',{email,action:'verify',code:reset.code,challenge:pending.challenge},401);
   await call('Guest','auth/recovery',reset);
+  assert.match(emails.at(-1).subject,/Fjalëkalimi/);
   await call('Guest','auth/recovery',reset,401);
   assert.equal((await call('Fresh','auth/me')).user,null);
   assert.equal((await call('Login','auth/me')).user,null);
@@ -319,6 +357,9 @@ test('Marketplace integration in an isolated data directory',async t=>{
   const count=emails.length;
   await verifyLast(known.challenge);
   assert.equal(emails.length,count);
+  await call('Fresh','auth/profile',{...signInProfile,email:'new-address@example.test'},200,'PATCH');
+  assert.deepEqual(emails.at(-1).to,[email]);
+  assert.match(emails.at(-1).subject,/Emaili/);
 
 });
 

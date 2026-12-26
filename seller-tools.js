@@ -158,6 +158,23 @@
       status.textContent='';
       d.querySelector('h2').textContent=shop.name;document.title=shop.name+' · AUTOPJESA.NET';
       body.innerHTML=`<p>${safe(shop.bio)}</p><div class="ap-shop-grid">${shop.items.map(p=>`<button data-id="${safe(p.id)}">${p.photo?`<img src="${safe(p.photo)}" alt="">`:icon('M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10')}<b>${safe(p.title)}</b><small>${p.quantity} në stok · ${safe(p.city)}</small><strong>${fmt(p.price)}</strong></button>`).join('')||'Ende nuk ka produkte.'}</div>`;
+      const tools=document.createElement('div');
+      tools.className='shop-filter';
+      tools.innerHTML='<input type="search" placeholder="Kërko në dyqan" aria-label="Kërko në dyqan"><select aria-label="Rendit produktet"><option value="0">Më të rejat</option><option value="1">Më të lirat</option><option value="-1">Më të shtrenjtat</option></select><output></output>';
+      const grid=body.querySelector('.ap-shop-grid');
+      const items=[...grid.querySelectorAll('[data-id]')].map((node,i)=>({node,item:shop.items[i],i}));
+      function arrange(){
+        const term=normalize(tools.querySelector('input').value);
+        const dir=Number(tools.querySelector('select').value);
+        let count=0;
+        for(const {node,item} of items.sort((a,b)=>dir*(a.item.price-b.item.price)||a.i-b.i)){
+          node.hidden=!normalize(item.title+' '+item.city).includes(term);
+          if(!node.hidden)count++;
+          grid.append(node);
+        }
+        tools.querySelector('output').textContent=count+tr(' produkte',' products');
+      }
+      if(items.length){grid.before(tools);tools.oninput=arrange;arrange()}
       if(shop.username){
         const address='www.autopjesa.net/'+shop.username;
         const row=document.createElement('div');

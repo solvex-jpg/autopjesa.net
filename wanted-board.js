@@ -20,18 +20,25 @@ function renderWantedRequests() {
   const visible = wantedRequests.filter(item => Date.now() - Number(item.created || 0) < 30 * 86400000)
     .sort((a, b) => Number(b.created) - Number(a.created));
   empty.hidden = visible.length > 0;
+  const expanded=new Set([...grid.querySelectorAll('[data-wanted-offers]:not([hidden])')].map(node=>node.dataset.wantedOffers));
   grid.innerHTML = visible.map(item => {
     const fitment = [item.make, item.model, item.year].filter(Boolean).join(' · ');
     const own = user?.email === item.email;
     const offers = Array.isArray(item.offers) ? item.offers : [];
     const offerCount = Number(item.offerCount ?? offers.length) || 0;
     const ownOffers = offers.filter(offer => offer.sellerEmail === user?.email);
-    const actions = own
+    const bidding=item.bidUntil&&!item.closed&&Date.now()<item.bidUntil;
+    const auction=item.bidUntil?`<div class="bid-summary"><b>Ankand i kundërt · ${item.closed?'Mbyllur':bidding?'Aktiv':'Afati përfundoi'}</b><span>${item.bestPrice?'Më e ulëta: '+fmt(item.bestPrice):'Pa oferta aktive'} · ${offerCount} oferta</span><small>Çmimi i pjesës pa postë e montim · Afati ${safe(new Date(item.bidUntil).toLocaleString('sq-AL',{dateStyle:'short',timeStyle:'short'}))}</small></div>`:'';
+    let actions = own
       ? `<button type="button" data-wanted-toggle="${safe(item.id)}">Shiko ofertat (${offerCount})</button><button class="wanted-delete" type="button" data-wanted-delete="${safe(item.id)}">Hiqe kërkesën</button>`
       : `<button class="wanted-chat" type="button" data-wanted-chat="${safe(item.email)}" data-wanted-name="${safe(item.name)}">Bisedo</button>${ownOffers.length ? `<button type="button" data-wanted-toggle="${safe(item.id)}">Oferta ime (${ownOffers.length})</button>` : `<button class="wanted-send-offer" type="button" data-wanted-offer="${safe(item.id)}">Dërgo ofertë</button>`}`;
-    const visibleOffers = own ? offers : ownOffers;
+    if(!own&&item.bidUntil){
+      actions=ownOffers.length?'<button type="button" data-wanted-toggle="'+safe(item.id)+'">Oferta ime</button>':'';
+      if(bidding&&item.bestPrice!==0.01)actions+='<button type="button" class="wanted-send-offer" data-wanted-offer="'+safe(item.id)+'">'+(ownOffers.length?'Ule ofertën':'Ofro çmim')+'</button>';
+    }
+    const visibleOffers = own ? [...offers].sort((a,b)=>Number(b.valid)-Number(a.valid)||a.priceEUR-b.priceEUR) : ownOffers;
     const offerCards = visibleOffers.length ? visibleOffers.map(offer => `<article class="wanted-offer-card"><div><b>${safe(offer.productTitle)}</b><small>${safe(offer.sellerName)} · ${safe(offer.condition || 'Gjendja nuk është shënuar')}${offer.deliveryMethod ? ` · ${safe(deliveryName(offer.deliveryMethod))}` : ''}</small><small>Garancia · ${Number(offer.warrantyMonths)||0} muaj ${offer.shippingPrice!=null&&offer.deliveryMethod!=='pickup'?' · Posta '+fmt(offer.shippingPrice):''}</small>${offer.installationAvailable ? `<small>Montimi në servis: +${fmt(offer.installationPrice)}</small>` : ''}${offer.message ? `<p>${safe(offer.message)}</p>` : ''}</div><strong>${fmt(offer.priceEUR)}</strong><button type="button" class="wanted-chat" data-wanted-chat="${safe(offer.sellerEmail)}" data-wanted-name="${safe(offer.sellerName)}" data-wanted-listing="${safe(offer.listingId)}">Bisedo</button><button type="button" class="wanted-product-link" data-offer-listing="${safe(offer.listingId)}">Shiko pjesën</button>${own&&offer.ordered?'<small>Porositur</small>':own&&offer.accepted?'<button data-deal="'+safe(offer.dealId)+'">Vazhdo me porosinë</button>':own&&offer.valid&&!item.closed?'<button data-choose="'+safe(offer.id)+'">Zgjidh ofertën</button>':''}</article>`).join('') : own ? '<p class="wanted-no-offers">Ende nuk ke oferta. Shitësit mund të të dërgojnë ofertë për pjesën që po kërkon.</p>' : '';
-    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy"><b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" hidden>${offerCards}</div>` : ''}</div></article>`;
+    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy"><b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}${auction}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" ${expanded.has(item.id)?'':'hidden'}>${offerCards}</div>` : ''}</div></article>`;
   }).join('');
 }
 
@@ -67,7 +74,11 @@ function updateWantedOfferProduct() {
   const form = document.getElementById('wanted-offer-form');
   const item = listings.find(entry => entry.id === form.elements.listingId.value && entry.email === currentUser()?.email && entry.status !== 'sold');
   if (!item) return;
-  form.elements.price.value = Number(item.price || 0).toFixed(2);
+  const req=wantedRequests.find(row=>row.id===form.dataset.requestId);
+  const max=req?.bestPrice?Math.min(Number(item.price),(Math.round(req.bestPrice*100)-1)/100):Number(item.price);
+  form.elements.price.max=max.toFixed(2);
+  form.elements.price.value=req?.bidUntil?'':max.toFixed(2);
+  form.elements.price.placeholder='Deri '+max.toFixed(2)+' €';
   document.getElementById('wanted-offer-product-info').textContent = `${item.condition || 'Gjendja nuk është shënuar'} · ${deliveryName(item.deliveryMethod || '')}${item.installationAvailable ? ` · Montim +${fmt(item.installationPrice)}` : ''}`;
 }
 
@@ -122,12 +133,13 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
     return;
   }
   const request = {
-    id: crypto.randomUUID(), title, description, make, model, autoMatch:data.has('autoMatch'), oem:String(data.get('oem')||'').trim(),
+    id: crypto.randomUUID(), title, description, make, model, bidHours:Number(data.get('bidHours')), autoMatch:data.has('autoMatch'), oem:String(data.get('oem')||'').trim(),
     category: String(data.get('category') || '').trim(),
     year: String(data.get('year') || '').trim(), city: String(data.get('city') || '').trim(),
     name: user.accountType === 'business' && user.businessName ? user.businessName : user.name,
     email: user.email, created: Date.now()
   };
+  if(request.bidHours&&location.protocol==='file:'){error.textContent='Për ankand hape www.autopjesa.net.';return}
   submit.disabled = true;
   error.textContent = '';
   try {
@@ -242,7 +254,11 @@ document.getElementById('wanted-offer-form').addEventListener('submit', async ev
     await refreshWantedRequests();
     toast('Oferta u dërgua te blerësi.');
   } catch {
-    if (apiFailure) { error.textContent = apiFailure; return; }
+    if (apiFailure||location.protocol!=='file:') {
+      error.textContent=apiFailure||'Nuk u konfirmua oferta. Kontrollo lidhjen dhe rifresko kërkesat.';
+      if(request.bidUntil)await refreshWantedRequests();
+      return;
+    }
     request.offers = Array.isArray(request.offers) ? request.offers : [];
     request.offers.push(offer);
     request.offerCount = request.offers.length;
@@ -262,3 +278,7 @@ window.addEventListener('autopjese:account-change',()=>{
   if(location.protocol==='file:'||wantedViewer===currentUser()?.email)return;
   wantedViewer=currentUser()?.email;wantedRequests=[];renderWantedRequests();refreshWantedRequests();
 });
+
+if(location.protocol!=='file:')setInterval(()=>{
+  if(!document.hidden&&wantedRequests.some(item=>item.bidUntil&&!item.closed&&item.bidUntil>Date.now()-30000)&&document.getElementById('wanted-board').getBoundingClientRect().top<innerHeight&&document.getElementById('wanted-board').getBoundingClientRect().bottom>0)refreshWantedRequests();
+},20000);

@@ -1,0 +1,25 @@
+#ap-photo-crop{margin:auto;padding:20px;width:min(448px,94vw);max-height:95dvh;overflow:auto;border:none;border-radius:22px;background:#20212b;color:#fff8ec;box-shadow:0 24px 80px #0006;overscroll-behavior:contain}
+#ap-photo-crop::backdrop{background:rgba(8,10,18,.78)}
+#ap-photo-crop :is(header,footer,.crop-controls),.ap-crop-preview:not([hidden]){display:flex;align-items:center;gap:12px}
+#ap-photo-crop header{position:static;justify-content:space-between;background:none;padding:0;height:auto;border:0}
+#ap-photo-crop h2{margin:0;color:inherit;font-size:21px}
+#ap-photo-crop strong{font-size:13px;border:1px solid #ffffff42;border-radius:8px;padding:5px 10px}
+#ap-photo-crop p{color:#d6d6df;font-size:14px;line-height:1.45;margin:10px 0 16px}
+#ap-photo-crop .crop-stage{position:relative;max-width:100%;width:min(100%,53dvh);margin:auto;border-radius:10px;overflow:hidden}
+#ap-photo-crop canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:grab}
+#ap-photo-crop canvas:active{cursor:grabbing}
+#ap-photo-crop canvas:focus-visible{outline:3px solid #ffdc9a;outline-offset:-4px}
+.crop-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 1px),#ffffff78 0),linear-gradient(transparent calc(100% - 1px),#ffffff78 0);background-size:33.3333% 33.3333%}
+#ap-photo-crop .crop-controls{margin:14px 0}
+#ap-photo-crop input{min-width:0;flex:1;accent-color:#fff4dc;cursor:pointer}
+#ap-photo-crop output{font-size:14px;font-variant-numeric:tabular-nums;min-width:45px}
+#ap-photo-crop button,.ap-crop-preview button{background:transparent;border:1px solid #9295a26b;border-radius:12px;color:inherit;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:42px;padding:8px 12px}
+#ap-photo-crop .crop-controls button{width:40px;font-size:21px;padding:0}
+#ap-photo-crop button:disabled{opacity:.45}
+#ap-photo-crop footer{padding:0;background:none;margin:0;border:0}
+#ap-photo-crop footer button{flex:1}
+#ap-photo-crop [data-apply]{background:#fff4df;color:#20212b;flex:1.5}
+.ap-crop-preview{flex-wrap:wrap}
+.ap-crop-preview[hidden]{display:none!important}
+.ap-crop-preview img{width:72px;height:72px;border-radius:10px}
+.ap-crop-preview button{font-size:12px}

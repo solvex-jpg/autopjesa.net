@@ -460,12 +460,23 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   const scope={window:{},matchMedia:()=>({matches:true})};
   vm.runInNewContext(read('assets/vehicle-art.js'),scope);
   scope.window.vehicleOptions=require('./assets/vehicle-options');
-  const layout=scope.window.vehicleLayout, sprites=new Map();
+  const layout=scope.window.vehicleLayout, sprites=new Map(), silhouettes=new Map();
   for(const [make,models] of Object.entries(catalogue))for(const model of models){
     const variants=scope.window.vehicleOptions.choices(make,model);
     assert.ok(variants.length,make+' '+model);
     for(const variant of variants){
-      assert.equal(layout(make,variant).key,make+' '+variant);
+      const selected=layout(make,variant);
+      assert.equal(selected.key,make+' '+variant);
+      if(selected.shape){
+        const signature=JSON.stringify(selected.shape.pose);
+        const family=make+' '+model;
+        assert.equal(silhouettes.get(signature)||family,family,variant);
+        silhouettes.set(signature,family);
+      }
+      for(const [x,y] of [[145,427],[391,595],[1505,602],[650,280],[1765,380],[960,114]]){
+        const [u,v]=selected.remap(x,y);
+        assert.ok(u>=0&&u<=1902&&v>=0&&v<=827,selected.key+' '+[x,y]);
+      }
       assert.ok(scope.window.vehicleOptions.matches(make,variant,{model:variant}));
     }
     for(const y of [1979,1989,1997,2001,2005,2007,2010,2014,2020,2025]){
@@ -493,6 +504,15 @@ test('All selectable vehicles resolve without borrowing another model illustrati
   assert.equal(layout('Mercedes','C 220',2011).index,42);
   assert.equal(layout('Audi','A4',2010).index,51);
   assert.equal(sprites.size,68);
+  assert.equal(layout('BMW','Seria 3 F31').type,'w');
+  assert.equal(layout('BMW','Seria 3 E92').type,'c');
+  assert.equal(layout('VW','Golf 6 · Variant').type,'w');
+  assert.equal(layout('Skoda','Octavia · Combi').type,'w');
+  assert.equal(layout('Mercedes','E-Class W212 AMG',2024).index,21);
+  assert.equal(layout('BMW','Seria 3 F30 M Sport').shape.profile,'BMW Seria 3 F30');
+  assert.deepEqual(layout('BMW','Seria 3',2015).shape.pose,layout('BMW','Seria 3 F30').shape.pose);
+  assert.deepEqual(layout('Mercedes-Benz','C-Class',2024).shape.pose,layout('Mercedes-Benz','C-Class W206').shape.pose);
+  assert.notDeepEqual(layout('Volkswagen','Passat B6').shape.pose,layout('Volkswagen','Passat B5').shape.pose);
   const audi=(model,y)=>layout('Audi',model,y).index;
   assert.deepEqual(['8L','8P','8V','8Y'].map(c=>audi('A3 '+c,2024)),[70,65,50,30]);
   assert.deepEqual([5,6,7,8,9].map(n=>audi('A4 B'+n)),[71,66,67,51,1]);

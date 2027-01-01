@@ -247,14 +247,14 @@ openDetail = function (id) {
   });
   action('save').addEventListener('click', () => {
     if (!make.value || !model.value) { toast('Zgjidh markën dhe modelin e makinës.'); make.focus(); return; }
-    const next = {make:make.value, model:model.value, year:year.value};
+    const next = {make:make.value, model:window.selectedVehicleModel(), year:year.value};
     const updated=[next,...cars.filter(c=>c.make!==next.make||c.model!==next.model||c.year!==next.year)];
     if (saveSetting(garageListKey(), updated)) { cars=updated;garage = next; refresh(); toast('Makina u ruajt.'); }
   });
   action('apply').addEventListener('click', () => {
     make.value = garage.make;
     make.dispatchEvent(new Event('change'));
-    model.value = garage.model;
+    window.restoreVehicleFields(garage.make,garage.model);
     year.value = garage.year || '';
     document.getElementById('vehicle-search').click();
   });

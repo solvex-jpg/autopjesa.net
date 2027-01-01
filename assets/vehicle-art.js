@@ -230,13 +230,96 @@
     'Smart Fortwo':[191,696,286,601,63,304,393,570],
     'MINI Cooper':[98,789,211,680,63,257,363,700]
   };
-  function diagramGeometry(key,type,year){
-    const [nose,end,front,rear,r,height,a,d]=(type==='w'?null:shapes[key])||outlines[type];
-    const axle=height-r+18,roof=18,classic=year>0&&year<2000;
+  // Art direction for the side views, in drawing units (not fitment data).
+  // Per model: body width, height, wheelbase, windscreen and rear roof corners.
+  const silhouettes={
+    Volkswagen:{Golf:[732,259,469,384,669],Passat:[820,246,488,377,609],Polo:[700,253,444,375,660],Tiguan:[788,285,485,375,695],Touran:[785,295,491,330,730],Caddy:[794,324,490,302,773]},
+    BMW:{'Seria 3':[813,244,509,407,600],'Seria 5':[837,246,510,398,613],X3:[797,287,498,390,685],X5:[832,295,515,377,703],i3:[688,292,458,320,672],i4:[816,240,492,411,557]},
+    'Mercedes-Benz':{'A-Class':[756,249,483,366,655],'B-Class':[765,273,481,344,693],'C-Class':[810,246,496,405,608],'E-Class':[838,251,508,389,625],'S-Class':[850,248,521,393,635],GLC:[807,278,499,381,678],GLE:[828,302,512,372,703],Vito:[830,317,524,298,788],Sprinter:[854,363,514,262,810]},
+    Audi:{A3:[757,246,470,389,660],A4:[815,243,485,395,608],A6:[843,244,501,391,611],A7:[848,235,499,410,564],Q7:[843,292,501,370,713]},
+    Opel:{Astra:[777,251,480,386,660],Corsa:[692,248,437,387,639],Insignia:[840,239,489,389,562],Zafira:[798,296,489,326,718],Mokka:[739,276,455,374,655],Crossland:[746,289,462,350,690],Grandland:[788,281,476,370,678],Meriva:[752,290,467,335,699],Combo:[778,321,487,316,763]},
+    Toyota:{Aygo:[631,257,428,359,639],Corolla:[767,247,471,393,642],Camry:[834,244,483,392,598],Avensis:[811,252,468,380,616],Prius:[803,249,472,394,527],RAV4:[798,290,472,369,705],'C-HR':[766,272,467,382,593],'Land Cruiser':[823,318,490,348,744],Hilux:[846,291,493,347,540],Proace:[831,319,537,284,790]},
+    Ford:{Ka:[652,260,422,375,642],Fiesta:[704,250,437,393,641],Focus:[778,251,483,391,651],Mondeo:[832,244,494,385,590],Fusion:[708,276,436,353,704],Kuga:[794,284,476,373,667],Puma:[746,268,462,385,633],EcoSport:[715,292,443,347,694],Edge:[814,292,490,368,674],Ranger:[850,293,516,344,556],Transit:[849,362,522,273,805]},
+    Renault:{Twingo:[640,277,451,335,658],Clio:[704,251,448,384,646],Megane:[775,249,474,379,652],Laguna:[810,247,475,376,587],Talisman:[833,248,484,394,605],Scenic:[775,291,481,335,682],Captur:[742,275,464,368,666],Kadjar:[785,283,473,373,672],Austral:[792,280,476,372,680],Koleos:[812,285,472,371,688],Kangoo:[779,322,482,321,766],Trafic:[839,323,523,276,793]},
+    Peugeot:{108:[630,253,423,366,641],206:[674,249,428,383,637],207:[706,258,436,388,646],208:[706,246,442,384,653],301:[774,256,466,367,610],307:[748,272,465,351,665],308:[772,244,469,387,671],407:[814,242,470,392,600],508:[826,235,483,404,566],2008:[755,271,462,368,683],3008:[787,282,474,365,673],5008:[804,286,496,352,735],Partner:[775,322,489,309,767],Rifter:[779,317,489,308,754]},
+    Skoda:{Citigo:[636,261,440,356,674],Fabia:[708,259,452,370,669],Rapid:[793,253,463,373,623],Scala:[772,258,476,375,688],Octavia:[814,252,469,378,609],Superb:[837,250,501,378,619],Kamiq:[755,275,475,358,690],Karoq:[773,285,471,360,703],Kodiaq:[814,288,493,364,719],Enyaq:[808,278,493,354,675],Roomster:[751,300,481,329,733]},
+    Honda:{Jazz:[705,271,447,331,674],Civic:[804,242,480,395,562],Accord:[837,245,486,394,596],'CR-V':[806,286,476,355,695],'HR-V':[764,274,459,372,644],'FR-V':[767,288,466,337,702],Insight:[807,240,473,395,540],'CR-Z':[721,240,435,415,566],Pilot:[841,298,498,357,729]},
+    Hyundai:{i10:[651,264,438,352,660],i20:[708,252,451,384,650],i30:[767,254,469,377,667],i40:[820,250,477,383,600],Elantra:[808,242,478,395,581],Sonata:[835,242,486,398,570],Kona:[748,274,465,378,660],Tucson:[792,286,479,367,682],'Santa Fe':[815,298,497,355,727],Ioniq:[792,250,479,372,544]},
+    Kia:{Picanto:[642,261,431,361,666],Rio:[711,254,452,376,668],Ceed:[765,253,467,380,664],Optima:[829,246,485,388,597],Stinger:[825,238,503,415,564],Sportage:[791,282,474,372,672],Sorento:[818,294,493,363,726],Niro:[772,270,482,355,684],EV6:[805,260,504,381,618],Carens:[790,285,478,331,700]},
+    Nissan:{Micra:[696,254,444,380,636],Note:[715,276,464,335,678],Juke:[737,274,461,381,634],Qashqai:[771,282,468,373,659],'X-Trail':[805,293,479,360,710],Primera:[810,252,479,371,597],Almera:[768,256,462,374,619],Leaf:[783,271,476,358,658],Navara:[845,290,501,348,544],Patrol:[852,321,508,347,751]},
+    Mazda:{'Mazda 2':[711,259,450,388,636],'Mazda 3':[784,243,485,411,632],'Mazda 6':[833,245,492,397,590],'CX-3':[752,264,451,395,642],'CX-30':[777,270,474,394,658],'CX-5':[796,287,470,386,675],'CX-60':[813,288,495,413,682],'CX-9':[850,287,496,379,692],'MX-5':[706,219,417,444,539]},
+    Volvo:{S40:[779,253,468,381,613],S60:[812,244,499,405,604],S80:[830,248,490,376,624],S90:[846,244,499,398,622],V40:[770,247,466,384,654],V60:[816,249,496,390,712],V90:[844,250,502,384,719],XC40:[771,289,479,363,693],XC60:[807,284,499,386,687],XC90:[834,298,505,366,733],C30:[743,254,468,389,660],C70:[801,237,464,417,578]},
+    Fiat:{500:[637,267,405,368,620],Panda:[649,280,418,336,680],Punto:[677,258,438,370,661],'Grande Punto':[714,260,450,371,656],'500L':[751,294,464,320,693],'500X':[752,281,461,370,650],Tipo:[775,258,466,374,660],Doblo:[782,330,489,307,770],Ducato:[849,371,544,245,807],Fiorino:[705,319,454,298,753]},
+    Citroën:{C1:[625,256,421,362,642],C2:[655,258,424,376,661],C3:[700,261,447,366,658],C4:[773,264,474,379,618],C5:[826,249,489,380,598],'C3 Aircross':[743,289,466,346,696],'C4 Cactus':[746,265,465,355,678],'C5 Aircross':[793,291,488,360,697],Berlingo:[777,321,490,303,765]},
+    Dacia:{Logan:[775,261,467,357,617],Sandero:[715,261,454,372,666],Duster:[767,291,477,356,713],Jogger:[801,284,511,346,752],Spring:[662,274,434,357,674],Lodgy:[792,305,500,318,742],Dokker:[766,324,494,304,767]},
+    SEAT:{Mii:[634,259,441,356,671],Ibiza:[714,251,450,377,665],Cordoba:[763,251,448,385,609],Leon:[780,250,478,384,656],Toledo:[791,253,463,376,624],Arona:[737,271,455,362,677],Ateca:[775,282,471,366,694],Tarraco:[819,288,490,360,720],Alhambra:[824,295,499,318,751]},
+    Mitsubishi:{Colt:[695,272,457,331,678],Lancer:[797,252,464,383,618],Carisma:[790,250,461,375,615],Galant:[819,243,466,389,611],ASX:[764,286,477,372,680],'Eclipse Cross':[787,284,471,378,637],Outlander:[810,290,474,356,714],Pajero:[807,318,470,338,748],L200:[844,289,484,346,542]},
+    Suzuki:{Alto:[636,258,419,355,644],Swift:[672,267,439,355,671],Baleno:[713,263,455,370,644],Ignis:[652,289,440,345,659],SX4:[740,281,449,351,673],'S-Cross':[765,278,466,363,688],Vitara:[747,286,450,352,698]},
+    Chevrolet:{Spark:[645,269,430,358,649],Aveo:[712,261,444,374,662],Cruze:[805,253,471,385,606],Orlando:[803,290,486,330,727],Captiva:[805,298,469,359,708],Trax:[750,289,454,350,681],Malibu:[836,247,487,392,594],Camaro:[824,225,489,449,563]},
+    Lexus:{CT:[770,250,463,389,661],IS:[805,241,481,402,601],ES:[842,246,491,390,595],GS:[825,246,485,397,615],LS:[854,239,516,407,607],UX:[778,267,464,392,650],NX:[803,283,468,387,651],RX:[827,288,483,381,665],GX:[829,319,486,345,743],LX:[843,319,472,340,747]},
+    Porsche:{'911':[788,228,423,406,528],'718 Boxster':[777,221,444,442,534],'718 Cayman':[779,223,445,435,541],Taycan:[840,234,491,403,556],Panamera:[846,239,504,409,561],Macan:[808,276,480,392,632],Cayenne:[834,284,490,383,661]},
+    'Land Rover':{Defender:[829,326,517,333,761],Discovery:[835,316,497,339,753],'Discovery Sport':[799,300,480,348,725],Freelander:[783,303,463,350,725],'Range Rover':[845,310,504,352,739],'Range Rover Evoque':[776,281,477,365,666],'Range Rover Sport':[828,296,496,370,705],'Range Rover Velar':[816,279,489,378,691]},
+    Jeep:{Renegade:[749,298,456,330,720],Compass:[777,287,469,357,688],Cherokee:[802,287,473,374,672],'Grand Cherokee':[834,302,502,361,714],Gladiator:[854,296,540,335,542],Avenger:[717,276,451,360,689]},
+    Subaru:{Impreza:[781,256,470,376,668],Legacy:[824,254,479,386,609],Outback:[829,284,477,360,713],Forester:[805,297,471,343,725],XV:[781,277,470,379,666],Crosstrek:[784,279,473,375,663],WRX:[803,249,473,393,614],BRZ:[761,229,461,440,550]},
+    MINI:{Clubman:[763,256,478,356,718],Countryman:[764,279,478,351,707],Paceman:[732,271,456,364,660],Cabrio:[678,251,440,357,637]},
+    'Alfa Romeo':{159:[807,240,472,397,607],MiTo:[714,253,446,393,630],Giulietta:[772,248,467,391,645],Giulia:[805,244,491,412,602],Stelvio:[805,286,492,392,663],Tonale:[789,274,465,383,673],Brera:[770,240,447,422,585]},
+    Chrysler:{'300C':[849,254,517,382,632],Voyager:[843,302,512,303,752],Pacifica:[846,298,510,317,741],'PT Cruiser':[750,286,466,351,680],Sebring:[821,252,472,387,600]},
+    Dodge:{Caliber:[775,274,464,369,686],Journey:[830,291,500,355,732],Durango:[844,304,513,356,733],Ram:[860,298,535,355,545],Charger:[845,247,510,403,604],Challenger:[836,241,494,441,598]},
+    Smart:{Forfour:[646,279,452,339,659],Roadster:[662,213,454,421,552]},
+    Isuzu:{'D-Max':[847,291,495,350,546],Trooper:[809,323,471,332,749],'MU-X':[820,309,486,348,735],Rodeo:[785,305,465,345,718]},
+    Jaguar:{'X-Type':[801,248,465,393,615],XE:[803,241,489,413,596],XF:[843,245,502,406,588],XJ:[852,240,512,411,603],'E-Pace':[776,285,465,372,656],'F-Pace':[810,283,496,390,670],'I-Pace':[807,268,518,343,646],'F-Type':[786,224,465,456,530]},
+    Cupra:{Formentor:[774,263,474,383,648],Leon:[782,247,480,387,651],Ateca:[778,279,472,370,689],Born:[762,267,489,345,668],Tavascan:[810,272,490,371,593]}
+  };
+  for(const [brand,entries] of Object.entries(silhouettes)){
+    for(const [model,[length,height,span,wind,tail]] of Object.entries(entries)){
+      const type=models[brand][model];
+      const nose=(887-length)/2;
+      const offset=({h:12,a:9,u:8,p:-6,v:-15,m:7,l:-8,c:-6})[type]||0;
+      const front=(887-span)/2+offset;
+      shapes[brand+' '+model]=[nose,nose+length,front,front+span,outlines[type][4],height,wind,tail];
+    }
+  }
+  // Generation-specific side profiles where no matching studio frame exists.
+  const profiles={
+    'BMW Seria 3 E30':[48,839,192,678,57,249,389,626],
+    'BMW Seria 3 E36':[42,845,181,689,59,238,385,609],
+    'BMW Seria 3 E46':[42,845,177,683,61,244,394,610],
+    'BMW Seria 3 F30':[35,852,172,694,63,244,405,598],
+    'BMW Seria 3 F34':[28,859,177,691,65,253,392,557],
+    'BMW Seria 5 E39':[25,862,179,693,59,243,380,613],
+    'BMW Seria 5 E60':[25,862,174,703,61,243,394,607],
+    'BMW Seria 5 G60':[16,871,177,709,65,246,405,593],
+    'Mercedes-Benz E-Class W124':[23,864,179,678,57,250,368,631],
+    'Mercedes-Benz E-Class W210':[22,865,186,681,59,245,370,619],
+    'Mercedes-Benz C-Class W202':[39,848,193,677,58,251,369,627],
+    'Mercedes-Benz C-Class W203':[38,849,183,682,60,250,387,604],
+    'Mercedes-Benz C-Class W206':[30,857,177,689,63,243,406,593],
+    'Volkswagen Passat B5':[34,853,185,673,58,249,373,605],
+    'Volkswagen Passat B5.5':[34,853,185,673,58,249,373,605],
+    'Volkswagen Passat B6':[27,860,191,674,60,251,381,601],
+    'Audi A6 C4':[21,866,191,664,56,246,370,624]
+  };
+  const estates={
+    'Volkswagen Golf':[48,839,202,679,63,267,382,724],
+    'Volkswagen Passat':[24,863,186,680,61,253,378,736],
+    'Skoda Octavia':[28,859,189,675,60,254,384,728],
+    'BMW Seria 3':[34,853,173,690,63,249,400,700],
+    'BMW Seria 5':[22,865,172,695,63,249,391,718],
+    'Mercedes-Benz C-Class':[32,855,179,689,62,250,400,704],
+    'Mercedes-Benz E-Class':[19,868,177,697,63,256,384,730]
+  };
+  function diagramGeometry(key,type,year,profile){
+    let dimensions=profiles[profile]||shapes[key];
+    if(type==='w'&&estates[key])dimensions=estates[key];
+    else if(dimensions&&type==='w')dimensions=[...dimensions.slice(0,7),Math.max(705,dimensions[7])];
+    const [nose,end,front,rear,r,height,a,d]=dimensions||outlines[type];
+    const old=/ (E30|E36|E39|W124|W202|W210|C4)$/.test(profile);
+    const modern=/ (F30|F34|G60|W206)$/.test(profile);
+    const axle=height-r+18,roof=18,classic=old||(!modern&&year>0&&year<2000);
     const belt=roof+height*(type==='v'?.44:classic?.39:.345);
     const mx=a-(type==='v'?45:86),my=belt-8;
     const hx=nose+33,hy=Math.min(axle-20,belt+37),tx=end-25,ty=belt+19;
-    return {nose,end,a,d,belt,classic,pose:[0,height+36,front,rear,axle,r,hx,hy,tx,ty,mx,my],
+    return {nose,end,a,d,belt,classic,profile,modern,pose:[0,height+36,front,rear,axle,r,hx,hy,tx,ty,mx,my],
       upper:[belt+5,belt-34,roof,roof+30]};
   }
   function renderDiagram(layout){
@@ -279,9 +362,35 @@
       if(x>mx)line(`M${x-37} ${b+12}h24`,null,seam,4);
     }
     line(`M${mx} ${my+5}q-24 -4 -14 -16q29 -4 30 13Z`,body,seam);
-    const slim=year>=2018||!year;
+    const slim=!classic&&(shape.modern||year>=2018||!year);
+    const bmw=layout.key.startsWith('BMW '),benz=layout.key.startsWith('Mercedes-Benz ');
+    const suv=['x','b','u','sport'].includes(type);
+    if(bmw){
+      line(`M${glassEnd-31} ${b-39}l13 17h-31`,null,'#b7cbd9',3);
+      line(`M${f+r+14} ${hy+12}l-10 25h8l14 -25Z`,'#162537',seam);
+    }
+    if(type==='w'||suv){
+      line(`M${a+11} 16q9 -8 24 -8H${d-14}l15 9`,null,'#b1bdcc',4);
+      line(`M${d-6} 18l36 1 -11 6`,body,seam);
+    }
+    line(`M${f+r} ${sill-31} Q${(f+rear)/2} ${sill-7} ${rear-r} ${sill-42}L${rear-r-8} ${sill-18}H${f+r+6}Z`,'#15263b45',null);
+    line(`M${f+r} ${sill-7}H${rear-r}`,null,suv?'#0d1721':'#adbed1',suv?10:3);
+    if(classic)line(`M${n+7} ${b+61}L${e-3} ${b+53}`,null,'#202b34',6);
+    for(const x of [f,rear]){
+      c.beginPath();c.arc(x,y,r*1.12,Math.PI,2*Math.PI);
+      c.strokeStyle=suv?'#202838':'#8397af';c.lineWidth=suv?9:3;c.stroke();
+    }
     line(`M${hx-24} ${hy}l${slim?75:43} -9l-12 ${slim?12:22}h-36Z`,classic?'#ffe2aa':'#d5f5ff','#668da4');
-    line(`M${tx+20} ${ty-10}l-57 1l14 13h43Z`,'#e54634','#ffb2a7');
+    if(benz&&shape.profile.endsWith(' W210')){
+      for(const dx of [0,18]){
+        c.beginPath();c.ellipse(hx+dx-13,hy,10,13,.38,0,2*Math.PI);
+        c.fillStyle='#e8deb9';c.fill();c.strokeStyle=seam;c.lineWidth=2;c.stroke();
+      }
+    }
+    if(bmw&&slim)line(`M${hx-12} ${hy}l6 5h9l5 -6m4 0l6 5h9l5 -7`,null,'#ffffff',2);
+    line(`M${tx+20} ${ty-10}l-57 1l14 13h43Z`,'#b92224','#ffb2a7');
+    line(`M${tx+16} ${ty-7}h-41l9 6h32`,null,'#ff6d54',2);
+    if(benz)line(`M${n+7} ${sill-29}h37l13 12`,null,'#c4d2e3',2);
     line(`M${n+9} ${sill-23}l46 -2l8 11h-52Z`,'#121e2e',seam);
     for(const x of [f,rear]){
       c.save();c.translate(x,y);
@@ -333,21 +442,37 @@
     }
   }
   function studio(make,model,year){
-    const branch=window.vehicleOptions?.parse(make,model);
-    // Also recognise manually typed seller descriptions such as "A4 B8 Avant".
-    if(token(make)==='audi'&&branch&&!branch.code){
-      const parts=String(model).trim().split(/[ ,·]+/);
-      const typed=window.vehicleOptions.parse('Audi',parts.slice(0,2).join(' '));
-      if(typed.code)Object.assign(branch,typed);
+    // Resolve aliases before matching codes, including free text entered by sellers.
+    const brand=identify(make,'').make;
+    const options=window.vehicleOptions;
+    let branch=options?.parse(brand,model);
+    if(branch&&!branch.code){
+      const words=String(model||'').trim().split(/[ ,·]+/);
+      for(let count=Math.min(words.length,5);count>1;count--){
+        const typed=options.parse(brand,words.slice(0,count).join(' '));
+        if(typed.code){branch=typed;break}
+      }
     }
-    const identified=identify(make,branch?.base||model);
-    let key=identified.make+' '+identified.model;
+    const identified=identify(brand,branch?.base||model);
+    const bodyKey=identified.make+' '+identified.model;
+    let key=bodyKey;
     const productionYear=Number(year)||0;
     let type=identified.type;
     if(['BMW X2','BMW X4','BMW X6','Audi Q8','Cupra Tavascan'].includes(key))type='sport';
     if(key==='Mercedes-Benz A-Class'&&productionYear&&productionYear<2012)type='m';
     if(key==='BMW Seria 4')type='c';
-    const wagon=/\b(avant|variant|touring|caravan|estate|kombi)\b/i.test(model);
+    const code=branch?.code||'';
+    const wagon=/\b(avant|variant|touring|caravan|estate|kombi|combi|alltrack)\b/i.test(model)
+      || (identified.make==='BMW'&&/^(E91|F31|G21|E61|F11|G31|G61)$/.test(code))
+      || (key==='Volkswagen Passat'&&code==='B9');
+    if(identified.make==='BMW'&&/^(E82|E88|E92|E93)$/.test(code))type='c';
+    if(key==='BMW Seria 3'&&code==='F34')type='f';
+    if(key==='BMW Seria 2'&&/^(F45|F46|U06)$/.test(code))type='m';
+    if(key==='BMW Seria 2'&&code==='F44')type='f';
+    if(key==='BMW Seria 4'&&/^(F36|G26)$/.test(code))type='f';
+    if(key==='Mercedes-Benz A-Class'&&code)type=code==='V177'?'s':/^(W168|W169)$/.test(code)?'m':'h';
+    if(identified.make==='Mercedes-Benz'&&/^(C253|C254|C292|C167)$/.test(code))type='sport';
+    if(/\b(cabriolet|cabrio|coupe|coupé)(?:\s|$)/i.test(model))type='c';
     if(wagon)type='w';
     const y=productionYear;
     let index=specific[key];
@@ -365,7 +490,6 @@
       if(key==='Mercedes-Benz C-Class'&&y<2014)index=42;
 
     }
-    const bodyKey=key;
     if(branch?.code&&branch.base!=='Golf'){
       const series={
         'Mercedes-Benz E-Class':{W211:20,W212:21,W213:22,W214:23},
@@ -383,7 +507,23 @@
       type=profile.type||type;
       index=profile.index;
     }
-    const shape=index===undefined?diagramGeometry(bodyKey,type,productionYear):null;
+    // Use the same silhouette for a year-only search and a matching chassis code.
+    let profile=key;
+    if(y&&!code&&type===identified.type){
+      const generations={
+        'BMW Seria 3':y<1991?'E30':y<1998?'E36':y<2005?'E46':y>=2012&&y<2019?'F30':'',
+        'BMW Seria 5':y<2004?'E39':y<2010?'E60':y<2017?'F10':y>=2024?'G60':'',
+        'Mercedes-Benz E-Class':y<1996?'W124':y<2002?'W210':'',
+        'Mercedes-Benz C-Class':y<2000?'W202':y<2007?'W203':y>=2022?'W206':'',
+        'Volkswagen Passat':y<2005?'B5':y<2011?'B6':''
+      };
+      const inferred=generations[bodyKey];
+      if(inferred){
+        profile=bodyKey+' '+inferred;
+        index=inferred==='F10'?41:undefined;
+      }
+    }
+    const shape=index===undefined?diagramGeometry(bodyKey,type,productionYear,profile):null;
     const [top,bottom,front,rear,axle,r,hx,hy,tx,ty,mx,my]=shape?.pose||poses[index];
     const [bonnet,glass,roof,tail]=shape?.upper||upper[index];
     const scale=Math.min(2.1,692/(bottom-top));

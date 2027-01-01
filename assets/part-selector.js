@@ -507,6 +507,8 @@
     const car=vehicleFilter;
     modelLayer.setAttribute('aria-label',car?[car.make,car.model,car.year].filter(Boolean).join(' '):originalAlt);
     layout=window.drawVehicle(modelLayer,car?.make||'',car?.model||'',car?.year,animate);
+    // Keep the model name beside the animation when the heading scrolls away.
+    replayCar.title=car?[car.make,car.model,car.year].filter(Boolean).join(' · '):'';
   }
   replayCar.onclick=()=>runCar(true);
   partMotionPreference.addEventListener('change',()=>{
@@ -540,7 +542,9 @@
     }
     panel.querySelector('.map-caption span').textContent=cabin
       ?tr('Skemë e kabinës','Cabin layout')
-      :layout.label==='model'?tr('Ilustrim i modelit','Model illustration'):tr('Skemë orientuese e karrocerisë','Body style diagram');
+      :vehicleFilter?[vehicleFilter.make,vehicleFilter.model.split(' · ')[0],vehicleFilter.year,
+        layout.label==='body'?tr('Skemë orientuese','Approximation'):''].filter(Boolean).join(' · ')
+        :tr('Skemë orientuese e karrocerisë','Body style diagram');
     lines.replaceChildren();stage.querySelectorAll('.map-pin').forEach(pin=>pin.remove());
     list.replaceChildren();showParts(-1);
     pairs=groups.slice(next*8,next*8+8).map(([category,english,parts,box],i)=>{

@@ -4,7 +4,7 @@
   if (!Element.prototype.animate) return;
   const controls = 'button,a,summary,[role="button"],[role="menuitemradio"],.ap-categories a,#search-form,.site-story-bubble';
   const icons = [
-    'svg:not(:root):not(.map-lines):not(.car-illustration)', '#theme-icon', '.ap-glyph', '.line-icon', '.account-premium-icon',
+    'svg:not(:root,.map-lines,.car-illustration,.ap-assembly,.touch-regions)', '#theme-icon', '.ap-glyph', '.line-icon', '.account-premium-icon',
     '.account-menu-avatar', '.assistant-avatar', '.ai-assistant-avatar', '.verification-icon',
     '.promo-icon', '.how-icon', '.device-icon', '.nearby-result-icon', '.location-modal-icon',
     '.insights-icon', '.trust-icon', '.wanted-request-icon', '.seller-avatar', '.chat-inbox-avatar',

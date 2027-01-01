@@ -42,6 +42,9 @@
   const seller=mount(yearField);
   const years=/\b(?:18|19|20)\d{2}\b/g;
   function render(box,brand='',name='',y=''){
+    const signature=JSON.stringify([brand,name,y,english()]);
+    if(box.dataset.preview===signature&&box.querySelector('canvas'))return;
+    box.dataset.preview=signature;
     box.replaceChildren();
     box.hidden=!brand||!name;
     if(box.hidden)return;
@@ -85,7 +88,7 @@
     if(normalize(oldMake)!==normalize(make.value)){model.value='';year.value=''}
     update();
   });
-  model.addEventListener('input',()=>{clearTimeout(delay);render(seller);delay=setTimeout(update,250)});
+  model.addEventListener('input',()=>{clearTimeout(delay);if(!model.value.trim())return update();delay=setTimeout(update,180)});
   for(const field of [make,model,year,category])field.addEventListener('change',update);
   form.addEventListener('reset',()=>queueMicrotask(update));
   window.restoreSellerVehicle=item=>{

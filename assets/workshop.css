@@ -515,14 +515,14 @@ html.ap-reload .page-loader { animation:loader-out .22s .27s ease-out forwards; 
 @media(prefers-reduced-motion:no-preference) {
   #account-menu:not([hidden]),#theme-options:not([hidden]),dialog[open],.modal.open { animation:ap-enter .2s cubic-bezier(.19,.65,.26,1); }
   #assistant-launcher:not(.ap-quiet) { animation:ap-enter .18s ease-out; }
-  #detail-content .detail-photo :is(.ap-detail-art,img,video) { animation:ap-piece-in .34s ease-out; }
-  #detail-content [data-part-motion="wheel"] :is(.ap-detail-art,img) { animation:ap-wheel-in .62s cubic-bezier(.2,.7,.25,1); }
-  #detail-content [data-part-motion="light"] :is(.ap-detail-art,img) { animation:ap-lamp-on .8s ease-in-out; }
-  #detail-content [data-part-motion="brake"] :is(.ap-detail-art,img) { animation:ap-brake-in .46s cubic-bezier(.2,.72,.26,1); }
-  #detail-content [data-part-motion="electric"] :is(.ap-detail-art,img) { animation:ap-electric-in .52s ease-out; }
-  #detail-content [data-part-motion="body"] :is(.ap-detail-art,img) { animation:ap-mirror-in .38s ease-out; }
-  #detail-content [data-part-motion="filter"] img { animation:ap-filter-in .4s ease-out; }
-  #detail-content [data-part-motion="suspension"] img { animation:ap-spring-in .5s ease-out; }
+  #detail-content .detail-photo > :is(img,video) { animation:ap-photo-settle .32s cubic-bezier(.2,.76,.25,1); }
+  #detail-content .detail-photo .ap-detail-art { animation:ap-piece-in .34s ease-out; }
+  #detail-content [data-part-motion="wheel"] .ap-detail-art { animation:ap-wheel-in .62s cubic-bezier(.2,.7,.25,1); }
+  #detail-content [data-part-motion="light"] .ap-detail-art { animation:ap-lamp-on .8s ease-in-out; }
+  #detail-content [data-part-motion="brake"] .ap-detail-art { animation:ap-brake-in .46s cubic-bezier(.2,.72,.26,1); }
+  #detail-content [data-part-motion="electric"] .ap-detail-art { animation:ap-electric-in .52s ease-out; }
+  #detail-content [data-part-motion="body"] .ap-detail-art { animation:ap-mirror-in .38s ease-out; }
+  @keyframes ap-photo-settle { from { opacity:.6; scale:1.025; } to { opacity:1; scale:1; } }
 }
 :is(.hero,.header,.site-discover,.site-stories,#njoftimet) :is(button,a,select):focus-visible {
   outline:2px solid var(--ap-red); outline-offset:3px;

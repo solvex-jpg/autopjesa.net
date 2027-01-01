@@ -134,8 +134,8 @@ dialog.installation-zoom{
 .installed-large{margin:15px auto;aspect-ratio:1.5;width:min(100%,91dvh);border-radius:11px;overflow:hidden}
 .installed-large.isolated{aspect-ratio:1;width:min(100%,54dvh)}
 @media(prefers-reduced-motion:no-preference){
- .installation-zoom[open] .installed-large{animation:installed-in .34s ease-out}
- @keyframes installed-in{from{opacity:0;scale:.92}}
+ .installation-zoom[open]::backdrop{animation:ap-dim-in .2s ease-out}
+ @keyframes ap-dim-in{from{opacity:0}}
 }
 @media(max-width:960px){
  #car-parts-panel .map-detail:not([hidden]){grid-template-columns:1fr;gap:12px;padding:9px}
@@ -213,13 +213,13 @@ dialog.installation-zoom{
 .map-stage.is-xray:not(.arriving) .ap-internals{display:block;inset:0;opacity:.42}
 .ap-internals .ap-assembly *{animation:none!important;stroke:#acdaef;stroke-width:1.55}
 .ap-internals .ap-assembly [fill]:not([fill="none"]){fill:#19384c80}
-.ap-part-lens .ap-assembly,.installed-art .ap-assembly{
+.ap-part-lens .ap-assembly{
  filter:drop-shadow(0 0 2px #ff6029be) drop-shadow(0 0 7px #ff592748)
 }
-:is(.ap-part-lens,.installed-art) .ap-assembly [stroke]{stroke:#ffad76}
-:is(.ap-part-lens,.installed-art) .ap-assembly [fill]:not([fill="none"]){fill:#f94a174a}
-:is(.ap-part-lens,.installed-art) .ap-assembly :is([fill="#ff814b"],[fill="#d44d23"],[fill="#82ddff"],[fill="#c2d3e1"]){fill:var(--ap-red,#ff5d30);stroke:#ffe0bc}
-:is(.ap-part-lens,.installed-art) .ap-assembly [stroke="#ff814b"]{stroke:#ff6a37}
+.ap-part-lens .ap-assembly [stroke]{stroke:#ffad76}
+.ap-part-lens .ap-assembly [fill]:not([fill="none"]){fill:#f94a174a}
+.ap-part-lens .ap-assembly :is([fill="#ff814b"],[fill="#d44d23"],[fill="#82ddff"],[fill="#c2d3e1"]){fill:var(--ap-red,#ff5d30);stroke:#ffe0bc}
+.ap-part-lens .ap-assembly [stroke="#ff814b"]{stroke:#ff6a37}
 .ap-part-lens .ap-assembly [stroke]{stroke-width:2.4}
 .map-stage.is-xray .map-lines>g:not(.part-selected,.touch-regions,.is-over){opacity:.43}
 .map-stage.is-xray .map-lines>g.part-selected .map-wire{stroke:var(--ap-red,#ff5d30);opacity:.76}
@@ -237,12 +237,43 @@ dialog.installation-zoom{
  .ap-compress{animation:ap-compress 1.15s ease-in-out infinite alternate;transform-origin:center bottom}
  .ap-stroke{animation:ap-stroke .65s ease-in-out infinite alternate}
  .ap-assembly>path:only-child,.ap-assembly>rect:only-child{animation:ap-light 1.6s ease-in-out infinite alternate}
- .installed-art .ap-assembly{animation:ap-assemble .65s ease-out}
- @keyframes ap-assemble{from{opacity:.25;transform:translateY(7%) scale(.76)}}
+ .map-stage:not(.arriving) .located-part{transform-origin:center;animation:ap-locate-in .34s cubic-bezier(.2,.76,.25,1) both}
+ .map-stage.is-xray:not(.arriving) .ap-internals{animation:ap-ghost-in .24s ease-out}
+ @keyframes ap-locate-in{from{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}
+ @keyframes ap-ghost-in{from{opacity:0}}
  @keyframes ap-rotor{to{transform:rotate(360deg)}}
  @keyframes ap-turn{from{transform:rotate(-27deg)}to{transform:rotate(39deg)}}
  @keyframes ap-wipe{to{transform:rotate(-42deg)}}
  @keyframes ap-light{from{opacity:.62}to{opacity:1;filter:drop-shadow(0 0 3px #ff7038)}}
  @keyframes ap-compress{to{transform:scaleY(.68)}}
  @keyframes ap-stroke{from{transform:translateY(-10px)}to{transform:translateY(6px)}}
+}
+
+/* Keep the amber locator on the car and the material finishes in the close-up. */
+.map-stage{transform-origin:var(--focus-x,50%) var(--focus-y,50%)}
+.installed-art{
+ background:radial-gradient(ellipse at 50% 95%,#03070da8,transparent 44%),
+ radial-gradient(ellipse at 42% 17%,#354356,#131e2b 63%,#0a1019);
+}
+.installed-art .ap-assembly{width:98%;height:96%;filter:drop-shadow(0 6px 5px #03070bb8)}
+.installed-art [fill="#53667a"]{fill:url(#ap-disc)}
+.installed-art [fill="#c2d3e1"]{fill:url(#ap-aluminium)}
+.installed-art [fill="#243448"]{fill:url(#ap-graphite)}
+.installed-art :is([fill="#d44d23"],[fill="#ff814b"]){fill:url(#ap-enamel)}
+.installed-art [stroke="#c2d3e1"][stroke-width="2"]{stroke:#97acbc;stroke-width:1.15}
+@media(prefers-reduced-motion:no-preference){
+ .map-stage.is-xray:not(.arriving)::after{
+   content:"";position:absolute;inset:0;pointer-events:none;
+   background:linear-gradient(90deg,transparent 33%,#9addff16 48%,#c6edff83 50%,transparent 50.4%) no-repeat;
+   background-size:210% 100%;animation:ap-scan .84s ease-in-out both;
+ }
+ @keyframes ap-scan{from{background-position:100% 0}to{background-position:0 0}}
+ .installed-art .ap-assembly{animation:ap-unfold .52s cubic-bezier(.2,.72,.22,1) both}
+ @keyframes ap-unfold{from{opacity:.2;transform:perspective(500px) rotateY(-32deg) scale(.76)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:no-preference){
+ .installed-art .ap-led{stroke-dasharray:110;animation:ap-ignite .78s ease-out both}
+ .installed-art .ap-beam{animation:ap-beam-on 3.6s ease-in-out infinite}
+ @keyframes ap-ignite{from{stroke-dashoffset:110}to{stroke-dashoffset:0;filter:drop-shadow(0 0 2px #72dcff)}}
+ @keyframes ap-beam-on{0%,14%,54%,100%{opacity:0}23%,44%,65%,90%{opacity:1}}
 }

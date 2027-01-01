@@ -421,7 +421,10 @@
     mount.dataset.vehicle=layout.key;
     mount.dataset.illustration=layout.label;
     const canvas=document.createElement('canvas');
-    canvas.width=1522;canvas.height=662;
+    // Cap the backing store to the visible stage on small screens.
+    const width=mount.clientWidth;
+    canvas.width=width?Math.min(1902,Math.max(760,Math.round(width*Math.min(devicePixelRatio||1,2)))):1522;
+    canvas.height=Math.round(canvas.width*827/1902);
     canvas.className='car-illustration';
     canvas.setAttribute('aria-hidden','true');
     mount.replaceChildren(canvas);
@@ -431,7 +434,7 @@
     const ready=()=>{if(canvas.isConnected)stage?.classList.remove('arriving')};
     const draw=img=>{
       if(!canvas.isConnected)return;
-      const initial=performance.now();
+      let initial;
       // Clip each wheel to its own axle, independent of the painted body.
       function spin(x,travel,settle){
         if(!travel)return;
@@ -449,12 +452,15 @@
         ctx.globalAlpha=opacity;ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
       }
       const badge=layout.key.split(' ')[0];
-      const duration=badge==='BMW'?.78:badge==='Volkswagen'?.84:badge==='Mercedes-Benz'?.92:1;
+      const duration=.68;
       function frame(now){
         if(!canvas.isConnected)return;
-        const t=motion.matches||!animate?2:Math.max(0,(now-initial)/(1000*duration));
+        initial??=now;
+        const t=motion.matches||!animate||mount.closest('[hidden]')?2:Math.max(0,(now-initial)/(1000*duration));
         const progress=Math.min(1,t/1.08);
-        const travel=515*(1-progress)**3*(1+progress);
+        // Roll to rest without clipping half the car at the stage edge.
+        const travel=145*(1-progress)**3*(1+2*progress);
+        canvas.style.opacity=String(Math.min(1,.12+progress*4.4));
         const settle=t>.59&&t<1.19?Math.sin((t-.59)*10.47)*(1.19-t)*4:0;
         ctx.setTransform(canvas.width/1902,0,0,canvas.height/827,0,0);
         ctx.fillStyle='#090c11';ctx.fillRect(0,0,1902,827);
@@ -498,7 +504,7 @@
         softLight(front,axle+r+9,199,6,'#8abde0',.22);
         softLight(rear,axle+r+9,199,6,'#8abde0',.22);
         ctx.restore();
-        if(t>=.9)ready();
+        if(t>=1.08)ready();
         if(t<1.4)requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);

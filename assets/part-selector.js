@@ -145,6 +145,7 @@
   zoom.innerHTML='<div><button type="button" class="installed-close">×</button><h3 id="installed-title"></h3><p></p><div class="installed-large"></div><small></small></div>';
   document.body.append(zoom);
   zoom.querySelector('button').onclick=()=>zoom.close();
+  zoom.onclose=()=>zoom.querySelector(".installed-large").replaceChildren();
   zoom.onclick=e=>{if(e.target===zoom)zoom.close()};
   let currentPart;
   function openZoom(){
@@ -153,11 +154,23 @@
     const focus=zoom.querySelector('.installed-large');
     focus.replaceChildren();
     focus.append(art.cloneNode(true));
+    window.animateCrank(focus);
     zoom.querySelector('button').setAttribute('aria-label',tr('Mbyll','Close'));
     zoom.querySelector('h3').textContent=name;
     zoom.querySelector('p').textContent=where;
     zoom.querySelector('small').textContent=tr('Ilustrim orientues. Pozicioni mund të ndryshojë sipas modelit.','Reference illustration. Position may vary by model.');
+    const from=enlarge.getBoundingClientRect();
     zoom.showModal();
+    if(!partMotionPreference.matches&&from.width&&focus.animate){
+      const to=focus.getBoundingClientRect();
+      if(!to.width||!to.height)return;
+      const dx=from.left+from.width/2-to.left-to.width/2;
+      const dy=from.top+from.height/2-to.top-to.height/2;
+      focus.animate([
+        {transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1,from.width/to.width)+')',opacity:.45},
+        {transform:'none',opacity:1}
+      ],{duration:330,easing:'cubic-bezier(.2,.76,.25,1)'});
+    }
   }
   enlarge.onclick=()=>openZoom();
   // Preserve the current model's outline while making its panels translucent.
@@ -166,7 +179,20 @@
   xrayFilter.setAttribute('height','0');
   xrayFilter.style.position='absolute';
   xrayFilter.setAttribute('aria-hidden','true');
-  xrayFilter.innerHTML=`<defs><filter id="ap-radiograph" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  xrayFilter.innerHTML=`<defs>
+    <linearGradient id="ap-aluminium">
+      <stop stop-color="#536479"/><stop offset=".22" stop-color="#ffffff"/><stop offset=".54" stop-color="#b8c7d4"/><stop offset=".79" stop-color="#617185"/><stop offset="1" stop-color="#e5ecf5"/>
+    </linearGradient>
+    <linearGradient id="ap-disc" x2="1" y2=".6">
+      <stop stop-color="#536375"/><stop offset=".28" stop-color="#edf5ff"/><stop offset=".56" stop-color="#7d8997"/><stop offset=".86" stop-color="#e4ecf2"/><stop offset="1" stop-color="#647589"/>
+    </linearGradient>
+    <linearGradient id="ap-enamel" x2=".2" y2="1">
+      <stop stop-color="#ffbc8a"/><stop offset=".25" stop-color="#ff622e"/><stop offset=".68" stop-color="#d6390c"/><stop offset="1" stop-color="#762213"/>
+    </linearGradient>
+    <radialGradient id="ap-graphite" cx=".4" cy=".24" r=".8">
+      <stop stop-color="#52687e"/><stop offset="1" stop-color="#101a29"/>
+    </radialGradient>
+    <filter id="ap-radiograph" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="saturate" values="0" result="grey"/>
     <feGaussianBlur in="grey" stdDeviation=".65" result="soft"/>
     <feConvolveMatrix in="soft" order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" divisor="1.2" preserveAlpha="true" result="edges"/>
@@ -205,7 +231,9 @@
       anatomy.append(layer);
     }
   }
+  let camera;
   function hideDrawing(){
+    camera?.cancel();
     stage.classList.remove('is-xray');
     lens.hidden=true;
     lens.dataset.key='';
@@ -229,10 +257,14 @@
     lens.style.left=100*x+'%';
     lens.style.top=100*y+'%';
     lens.replaceChildren(art.firstElementChild.cloneNode(true));
-    if(!partMotionPreference.matches){
-      lens.getAnimations().forEach(animation=>animation.cancel());
-      lens.animate([{opacity:0,scale:'.84'},{opacity:1,scale:'1.09',offset:.52},{opacity:1,scale:'1'}],
-        {duration:620,easing:'cubic-bezier(.23,.7,.28,1)'});
+    // The new drawing enters only once it is visible, even during vehicle arrival.
+    lens.firstElementChild.classList.add('located-part');
+    camera?.cancel();
+    stage.style.setProperty('--focus-x',100*x+'%');
+    stage.style.setProperty('--focus-y',100*y+'%');
+    if(!partMotionPreference.matches && stage.animate && !stage.classList.contains('arriving')){
+      camera=stage.animate([{transform:'scale(1)'},{transform:'scale(1.27)',offset:.44},{transform:'scale(1.27)',offset:.62},{transform:'scale(1)'}],
+        {duration:1380,easing:'ease-in-out'});
     }
   }
   function paintPart(){
@@ -252,6 +284,7 @@
     if(art.dataset.view===stamp)return;
     art.dataset.view=stamp;
     art.innerHTML=window.partMotionDrawing(expanded,item);
+    window.animateCrank(art);
   }
   function stopZoom(){
     art.getAnimations().forEach(animation=>animation.cancel());
@@ -269,8 +302,7 @@
       window.scrollBy({top:Math.min(top,b.top-85),behavior:motion()});
     }
     if(partMotionPreference.matches)return;
-    art.animate([{scale:'.88',opacity:.2},{scale:'1.04',opacity:1,offset:.72},{scale:'1',opacity:1}],
-      {duration:550,easing:'cubic-bezier(.18,.72,.25,1)'});
+    for(const animation of art.getAnimations({subtree:true}))animation.currentTime=0;
   }
   const stacked=matchMedia('(max-width:1050px)');
   function placeChoices(){
@@ -470,6 +502,16 @@
     layout=window.drawVehicle(modelLayer,car?.make||'',car?.model||'',car?.year,animate);
   }
   replayCar.onclick=()=>runCar(true);
+  partMotionPreference.addEventListener('change',()=>{
+    replayCar.hidden=view===2||partMotionPreference.matches;
+    camera?.cancel();
+    for(const root of [art,zoom]){
+      root.querySelectorAll('.crank-head,.crank-rod,.crank-disc').forEach(node=>node.getAnimations().forEach(a=>a.cancel()));
+      if(!partMotionPreference.matches)window.animateCrank(root);
+    }
+    if(partMotionPreference.matches)for(const node of [art,lens,zoom.querySelector('.installed-large')])
+      node.getAnimations().forEach(animation=>animation.cancel());
+  });
   function draw(next,changed=false){
     const wasCabin=view===2;
     view=next;
@@ -538,8 +580,8 @@
         showParts(selected||narrowed?-1:index);
         apply();revealPart();
         if(!partMotionPreference.matches){
-          pin.animate([{scale:'1'},{scale:'1.22'},{scale:'1'}],{duration:340});
-          svg.querySelector('.map-area').animate([{opacity:.85},{opacity:.2},{opacity:.75},{opacity:diagramFilters.has(category)?.65:0}],{duration:560});
+          pair.feedback?.cancel();
+          pair.feedback=pin.animate([{scale:'1'},{scale:'1.12'},{scale:'1'}],{duration:245,easing:'ease-out'});
         }
       });
     }

@@ -11,19 +11,63 @@
   const spin=body=>g(body,'','ap-spin'), pulse=body=>g(body,'','ap-pulse');
   const at=(x,y,body,s=1)=>g(body,'translate('+x+' '+y+') scale('+s+')');
   const dial=c(0,0,15)+spin(radial(6,l('M0 -7v-6',orange,3)))+c(0,0,4,ink);
-  const rotor=spin(c(0,0,40,'#53667a')+c(0,0,34,'none','#93a6b8')+radial(18,c(0,-30,1.8,ink,ink,1))+c(0,0,21)+radial(5,c(0,-14,2.5,steel))+c(0,0,7,ink));
-  const caliper=p('M23 -29Q49 -24 46 3L42 20Q35 29 25 24L21 12L26 0Z','#d44d23',orange,3)+l('M34 -14l2 16',steel,3);
-  const wheel=c(0,0,45,ink)+spin(radial(34,l('M0 -38l4 -6','#53667c'))+c(0,0,33)+radial(5,p('M-3 -6L-6 -31L1 -31L5 -6Z',steel))+c(0,0,10,ink,orange)+radial(5,c(0,-6,1,steel)));
+  const hub=c(0,0,15,'#53667a',steel,1)+radial(5,c(0,-10.8,2.3,ink,'#91a4b5',.6)+c(0,-10.8,1.35,steel,ink,.4))+c(0,0,6,ink,steel,1)+c(0,0,4,dark,ink,1);
+  const drill=repeat(3,i=>c(i*2-2,-24-i*5,.95,ink,'#e9f4ff',.28));
+  const rotor=c(0,2,41,ink,'#657486',.8)+c(0,0,41,'#53667a',steel,.7)
+    +repeat(8,i=>c(0,0,21+i*2.55,'none','#15243450',.28))
+    +spin(radial(14,drill+l('M3 -22L9 -36','#22303d',.65))+c(0,0,19,dark,ink,1)+hub);
+  const caliper=p('M21 -26L27 -31Q42 -27 46 -9L46 10Q44 25 27 31L21 26L24 14V-13Z','#d44d23','#ff9874',1)
+    +l('M27 -28Q41 -20 42 -7V8Q41 20 27 28','#81190d',2)
+    +r(26,-16,12,32,orange,'#a3240d',3)+l('M30 -10V10M34 -6V6','#fff3e7',1)
+    +repeat(2,i=>c(32,i?21:-21,2,steel,ink,.7));
+  const spoke=p('M-5 -7L-10 -31L-6 -32L0 -16L6 -32L10 -31L5 -7Z',steel,'#243243',.65)+l('M-8 -30L0 -10L8 -30','#495766',1);
+  const wheel=c(0,0,45,ink,'#697482',.7)+c(0,0,41,'none','#354150',.6)
+    +c(0,0,34,dark,steel,1.7)+at(0,0,rotor+caliper,.68)
+    +spin(radial(64,l('M-1 -43L1 -45','#586573',.8))+radial(5,spoke)+at(0,0,hub,.65));
   const spring=g(l('M-16 -35Q-26 -31 -15 -27L16 -20Q26 -17 16 -14L-16 -9Q-25 -6 -16 -2L17 4Q26 8 17 11L-17 17Q-25 21 -15 24L17 30Q23 32 15 35',orange,5),'','ap-compress');
   const strut=r(-6,-42,12,68,steel)+r(-11,6,22,34)+c(0,40,7)+r(-25,-41,50,6)+spring;
   const fan=spin(radial(9,p('M0 -5Q-15 -12 -7 -29Q2 -26 3 -7Z','#6b8ca1',ice,1.4))+c(0,0,6,orange));
   const piston=g(r(-6,0,12,38,'#8ba3b6')+c(0,35,9)+p('M-23 -31H23V1L14 7H-14L-23 1Z','#506880')+l('M-22 -25H22M-22 -19H22',orange,3)+c(0,-6,6,ink),'','ap-stroke');
-  const engine=r(-52,-29,104,57)+r(-55,-37,110,10,'#495e73')+repeat(4,i=>at(i*25-37.5,-6,piston,.42))+l('M-49 23H46',orange,4)+repeat(4,i=>at(i*25-37.5,21,dial,.54));
+  // Inline four. Cylinders 1 and 4 move opposite 2 and 3.
+  const crankUnit=r(-13,-34,26,74,ink,'#74899d',1)
+    +g(c(0,0,11,dark,'#8597a9',.8)+c(0,-8,4,orange,ink,1),'translate(0 27)','crank-disc')
+    +g(p('M-3 0L-2 6L-3 26H3L2 6L3 0Z',steel,ink,.6)+c(0,26,4.5,dark,steel,1)+c(0,26,2,orange,ink,.65),'translate(0 1)','crank-rod')
+    +g(p('M-11 -16H11V3L6 6H-6L-11 3Z',steel,'#849aae',.7)+l('M-11 -12H11M-11 -9H11',ink,1.3)+c(0,0,3.5,dark,ink,.6)+c(0,0,2,steel,ink,.5),'translate(0 1)','crank-head');
+  const engine=r(-62,-39,124,84,dark,steel,5)+repeat(4,i=>at((i-1.5)*29,0,crankUnit))
+    +r(-64,-45,128,9,'#53667a',steel,2)+repeat(8,i=>c(i*16-56,-40.5,1.7,ink,steel,.55));
+  // Sample the crank circle and solve for the wrist pin on the cylinder axis.
+  const cycle=repeatFrames();
+  function repeatFrames(){
+    const frames={head:[],rod:[],disc:[]};
+    for(let i=0;i<=64;i++){
+      const a=i*Math.PI/32,x=8*Math.sin(a),y=27-8*Math.cos(a)-Math.sqrt(26**2-x*x);
+      const move='translateY('+y+'px)';
+      frames.head.push({transform:move});
+      frames.rod.push({transform:move+' rotate('+(-Math.asin(x/26))+'rad)'});
+      frames.disc.push({transform:'translateY(27px) rotate('+a+'rad)'});
+    }
+    return frames;
+  }
+  window.animateCrank=root=>{
+    if(!root.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    for(const [part,frames] of Object.entries(cycle)){
+      root.querySelectorAll('.crank-'+part).forEach((node,i)=>{
+        node.animate(frames,{duration:1650,iterations:Infinity,delay:i===1||i===2?-825:0});
+      });
+    }
+  };
   const gear=spin(c(0,0,21)+radial(12,r(-3,-25,6,7,steel,steel,1))+c(0,0,10,ink,orange));
   const vanes=repeat(12,i=>l('M'+(i*7-38)+' -24v48',i%2?steel:orange,3));
   const filter=r(-47,-30,94,60)+vanes;
-  const beam=pulse(p('M-20 -11L-68 -31V31L-20 11Z','#26607b',ice)+l('M-24 0H-63',ice,3));
-  const lamp=p('M-30 -16Q-12 -32 51 -21L38 9Q32 22 -21 17Z')+c(-8,0,14,ink,ice,3)+pulse(c(-8,0,8,ice,ice))+l('M13 -13H40L27 7H14',ice,4);
+  const beam=g(p('M-15 -9L-73 -28V28L-15 9Z','#84dfff44','none')+l('M-24 0H-71','#bcf5ff',1),'','ap-beam');
+  const lamp=p('M-48 -13Q-46 -24 -17 -25L53 -21L41 11Q37 23 9 24L-34 20Q-47 18 -48 -13Z','#53667a',steel,1.2)
+    +p('M-44 -11Q-43 -21 -15 -21L48 -18L37 11Q29 21 10 20L-32 17Q-42 16 -44 -11Z',ink,dark,1)
+    +repeat(6,i=>l('M'+(17+4*i)+' -11l-6 17','#53667a',2))
+    +repeat(2,i=>at(i?6:-22,0,c(0,0,16,'#53667a',steel,.6)+c(0,0,13,ink,dark,.7)
+      +c(0,0,10,'#153859',ice,1)+pulse(c(0,0,8,ice,'#e0faff',.6)+c(0,0,5,'#fff','#fff',.5))
+      +l('M-7 -4Q-3 -10 4 -7','#efffff',1.4),i?.65:1))
+    +g(l('M-38 6L-32 14L-8 16L0 12H24L40 -13',ice,2.6),'','ap-led')
+    +l('M-39 -14Q-34 -20 -12 -19L43 -16','#fff',.8);
   const door=p('M-44 34L-47 -4L-20 -34H43L47 8L39 34Z')+p('M-37 -6L-16 -29H36V-6Z','#244863',ice)+l('M-44 1H44M-40 26H36')+pulse(r(15,6,17,4,orange,orange));
   const screen=r(-51,-33,102,66)+r(-45,-27,90,54,ink,ice);
   const dash=screen+repeat(2,i=>at(i?23:-23,0,c(0,0,18)+radial(12,l('M0 -15v3'))+g(l('M0 0L-10 -10',orange,3),'','ap-needle')+c(0,0,3,orange)));

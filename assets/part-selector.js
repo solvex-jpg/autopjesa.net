@@ -414,11 +414,18 @@
   modelLayer.setAttribute('role','img');
   stage.insertBefore(modelLayer,anatomy);
   // Callouts are outside the artwork so the entire vehicle stays visible.
-  const pins=[
-    [[332,3],[376,839],[1020,839],[1650,3],[1560,839],[1070,3],[110,3],[705,3]],
-    [[122,734],[271,3],[736,3],[622,839],[1090,839],[1210,3],[1508,839],[1730,3]],
-    [[335,900],[130,-73],[128,900],[724,900],[598,-73],[980,-73],[1160,900],[1700,-73]]
+  // Order callouts by location, keeping four equal slots above and below the car.
+  const pinRows=[
+    [[0,7,5,3],[6,1,2,4]],
+    [[1,2,5,7],[0,3,4,6]],
+    [[1,4,5,7],[2,0,3,6]]
   ];
+  function pinPosition(view,i){
+    const [top,bottom]=pinRows[view];
+    const above=top.includes(i);
+    const slot=(above?top:bottom).indexOf(i);
+    return [(slot+.5)*1902/4,view===2?(above?-73:900):(above?3:839)];
+  }
   // Hit regions use the same axle / roof landmarks as the visible callouts.
   // Each row lists the local group, radii and optional individual part index.
   const surfaces=[
@@ -545,12 +552,17 @@
     row.querySelector('small').textContent=parts.slice(0,2).map(p=>p[en()?1:0]).join(', ');
     list.append(row);
     const [,,u,v,w,h]=box||areas[category];
-    const [x,y]=pins[next][i];
+    const [x,y]=pinPosition(next,i);
     const [px,py]=cabin?[u,v]:layout.remap(u,v);
     const outline=box?'M'+(px-w/2)+' '+(py-h/2)+'h'+w+'v'+h+'h-'+w+'Z':w;
     const number=String(i+1).padStart(2,'0');
     const pin=document.createElement('button');
-    pin.type='button';pin.className='map-pin';pin.textContent=number;
+    pin.type='button';pin.className='map-pin';pin.dataset.number=number;
+    const badge=document.createElement('span');
+    badge.textContent=number;
+    const caption=document.createElement('strong');
+    caption.textContent=label(category);
+    pin.append(badge,caption);
     pin.style.left=x/1902*100+'%';pin.style.top=(cabin?(y+190)/1207:(y+114)/1055)*100+'%';
     pin.style.setProperty('--delay',i*52+'ms');
     pin.dataset.carCategory=category;
@@ -617,8 +629,9 @@
     for(const {row,pin,svg,category,name,arrow,index} of pairs){
       const on=diagramFilters.size?diagramFilters.has(category)||keys[index].some(k=>diagramFilters.has(k)):category===activeFilter||(category==='Goma & disqe'&&['Goma','Fellne'].includes(activeFilter));
       if(!diagramFilters.size&&activeFilter!=='Të gjitha'&&!selected.length)selected.push(label(activeFilter));
-      pin.setAttribute('aria-label',pin.textContent+' · '+name.textContent);
+      pin.setAttribute('aria-label',pin.dataset.number+' · '+name.textContent);
       pin.title=name.textContent;
+      if(pin.lastElementChild.textContent!==name.textContent)pin.lastElementChild.textContent=name.textContent;
       for(const el of [row,pin,svg])el.classList.toggle('part-selected',on);
       for(const el of [row,pin])el.setAttribute('aria-pressed',String(on));
       if(arrow.textContent!==(on?'✓':'+'))arrow.textContent=on?'✓':'+';

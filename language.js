@@ -116,7 +116,7 @@
   });
   Object.assign(sqToEn, {
     'Zgjidh në veturë':'Select on car', 'Zgjidh pjesët në veturë':'Select parts on the car',
-    'Prek pjesën në veturë ose numrin e saj. Preke përsëri për ta hequr.':'Tap a part on the car or its number. Tap again to remove it.',
+    'Prek emrin ose pjesën në veturë. Preke përsëri për ta hequr.':'Tap the name or the part on the car. Tap again to remove it.',
     'Pamje orientuese':'Illustration only', 'Pjesët e veturës':'Vehicle parts',
     'Zgjidh veturën':'Choose vehicle', 'Ndrysho veturën':'Change vehicle',
     'Pastro zgjedhjen':'Clear selection', 'Kategoritë e pjesëve':'Part categories',

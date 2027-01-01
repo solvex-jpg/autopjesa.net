@@ -277,3 +277,22 @@ dialog.installation-zoom{
  @keyframes ap-ignite{from{stroke-dashoffset:110}to{stroke-dashoffset:0;filter:drop-shadow(0 0 2px #72dcff)}}
  @keyframes ap-beam-on{0%,14%,54%,100%{opacity:0}23%,44%,65%,90%{opacity:1}}
 }
+
+/* Name each connector at its endpoint, even when the legend is below the car. */
+#car-parts-panel .part-map{container-type:inline-size}
+#car-parts-panel .map-stage .map-pin{
+ display:flex;align-items:center;justify-content:center;gap:6px;aspect-ratio:auto;
+ width:max-content;max-width:24%;min-height:34px;padding:5px 10px 5px 6px;
+ border-radius:10px;border-color:#445061;background:#161e29;
+ color:#f8fafc;font:700 clamp(11px,1.7cqw,14px)/1.15 var(--font);
+}
+#car-parts-panel .map-pin strong{font:inherit;color:inherit;text-align:center}
+#car-parts-panel .map-pin span{color:#ffab83;background:#362925;padding:4px;border-radius:5px;font:800 11px/1 var(--font)}
+#car-parts-panel .map-stage .map-pin:is(.part-selected,.is-over){background:#ff814e;color:#170e09;border-color:#ffbb98}
+#car-parts-panel .map-pin:is(.part-selected,.is-over) span{color:white;background:#222831}
+#car-parts-panel .map-pin:before{inset:-3px 0;border-radius:inherit}
+#car-parts-panel .map-pin.part-selected:after{border-radius:inherit}
+@container (max-width:610px){
+ #car-parts-panel .map-stage .map-pin{padding:3px 2px;min-height:30px;width:24%;font-size:clamp(10px,3.1cqw,13px);border-radius:7px;overflow-wrap:anywhere}
+ #car-parts-panel .map-pin span{display:none}
+}

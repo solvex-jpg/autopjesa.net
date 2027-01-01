@@ -47,12 +47,15 @@ test('Marketplace integration in an isolated data directory',async t=>{
   assert.equal(bonus.earned,true);
   assert.equal((await call('Guest','stories')).stories[0].id,shopStory.id);
   assert.equal((await call('Shop','rewards/collect',{})).earned,false);
-  const listing={businessPackageId:bonus.weeks[0].id,id:'test-part',email:'shop@example.test',seller:'Shop',title:'Disk frenash',make:'Volkswagen',category:'Frena',model:'Golf 7',oem:'5Q0615301',city:'Prishtinë',quantity:1,price:100,warrantyMonths:6,deliveryMethod:'both',shippingPrice:3};
+  const listing={sellerVerified:true,sellerOfMonth:true,businessPackageId:bonus.weeks[0].id,id:'test-part',email:'shop@example.test',seller:'Shop',title:'Disk frenash',make:'Volkswagen',category:'Frena',model:'Golf 7',oem:'5Q0615301',city:'Prishtinë',quantity:1,price:100,warrantyMonths:6,deliveryMethod:'both',shippingPrice:3};
   const stock=async quantity=>call('Shop','listings',{listings:[{...listing,quantity}]},200,'PATCH');
   const quantity=async user=>(await call(user,'listings')).listings[0].quantity;
   const settings=x=>call('Shop','seller-tools',x,200,'PATCH');
   await settings({action:'profile',slug:'auto-leka',bio:'Pjesë'});
   await stock(1);
+  const publicPart=(await call('Buyer','listings')).listings[0];
+  assert.equal(publicPart.sellerVerified,false);
+  assert.equal(publicPart.sellerOfMonth,false);
   const profile=await call('','seller-tools/shop?username=Shop');
   assert.equal(profile.items[0].id,listing.id);
   assert.equal(profile.username,'shop');
@@ -111,7 +114,10 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await sendBid('Shop',listingId,80,409);
   await call('Buyer','wanted/remove',{requestId:reverseBid.id});
   await call('Other','listings',{listings:[]},200,'PUT');
-  const req=await call('Buyer','wanted',{...listing,autoMatch:true},201);
+  const req=await call('Buyer','wanted',{...listing,urgent:true},201);
+  const urgent=req.requests.find(r=>r.id===req.id);
+  assert.equal(urgent.urgentUntil-urgent.created,86400000);
+  assert.equal(urgent.autoMatch,true);
   assert.equal(req.sellerCount,1);
   const {offer}=await call('Shop','wanted/offers',{requestId:req.id,listingId,priceEUR:77},201);
   const {dealId}=await call('Buyer','wanted/choose',{requestId:req.id,offerId:offer.id});
@@ -219,6 +225,12 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await purchase('Buyer','auction',15,409);
   const win=await purchase('Invitee','auction',15);
   assert.equal(win.order.total,15);
+  const ship={status:'E dërguar',shipment:{carrier:'Test Post',code:'AA123456'}};
+  await call('Other','orders/'+win.order.id,ship,404,'PATCH');
+  await call('Shop','orders/'+win.order.id,{...ship,shipment:{carrier:'Post',code:'<bad>'}},400,'PATCH');
+  await call('Shop','orders/'+win.order.id,ship,200,'PATCH');
+  const sent=(await call('Invitee','orders')).orders.find(o=>o.id===win.order.id);
+  assert.deepEqual(sent.shipments[listing.email],ship.shipment);
   for(let i=0;i<2;i++)await call('Shop','orders/'+win.order.id,{status:'E përfunduar'},200,'PATCH');
   assert.equal((await call('Buyer','events')).referrals,1);
   const until=(await call('Buyer','rewards/visit')).boostUntil;
@@ -609,4 +621,15 @@ test('Daily backups retain seven snapshots and exclude sessions',t=>{
   const list=fs.readdirSync(path.join(dir,'backups')).sort();
   assert.equal(list.length,7);
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir,'backups',list[0])))),['accounts.json','app-state.json']);
+});
+
+test('Monthly seller uses completed orders and ratings from those buyers only',()=>{
+  const {sellerOfMonth}=require('./seller-tools-api');
+  const now=new Date('2027-01-14T12:00:00Z');
+  const state={orders:[{buyerEmail:'buyer',sellerCompletedAt:{shop:Date.parse('2026-12-15T12:00Z')},sellerStatuses:{shop:'E përfunduar'}}],
+    sellerRatings:[{sellerEmail:'shop',buyerEmail:'other',stars:5}]};
+  assert.equal(sellerOfMonth(state,now),undefined);
+  state.sellerRatings.push({sellerEmail:'shop',buyerEmail:'buyer',stars:4});
+  assert.equal(sellerOfMonth(state,now),'shop');
+  assert.equal(sellerOfMonth(state,new Date('2027-02-01T12:00Z')),undefined);
 });

@@ -13,7 +13,33 @@ const active = item => item.status !== 'sold';
 const itemCount = item => Number(item.quantity ?? 1);
 const hasExpired = coupon => coupon.expiresAt != null && coupon.expiresAt <= Date.now();
 
+// Rank the previous full calendar month in Kosovo by completed orders,
+ // breaking ties with buyer ratings. Do not publish sales or buyer data.
+function sellerOfMonth(state, now=new Date()){
+  const calendar=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit'});
+  const [month,year]=calendar.format(now).split('/').map(Number);
+  const previous=calendar.format(new Date(Date.UTC(year,month-2,15)));
+  const scores=new Map();
+  for(const order of state.orders||[]){
+    for(const [seller,at] of Object.entries(order.sellerCompletedAt||{})){
+      if(!Number.isFinite(at)||seller===order.buyerEmail||order.sellerStatuses?.[seller]!=='E përfunduar'||calendar.format(at)!==previous)continue;
+      if(!scores.has(seller))scores.set(seller,{orders:0,stars:0,count:0,buyers:new Set()});
+      const score=scores.get(seller);
+      score.orders++;score.buyers.add(order.buyerEmail);
+    }
+  }
+  for(const r of state.sellerRatings||[]){
+    const s=scores.get(r.sellerEmail);
+    if(s?.buyers.has(r.buyerEmail)){s.stars+=Number(r.stars);s.count++}
+  }
+  const ranked=[...scores].filter(([,s])=>s.count&&s.stars/s.count>=4)
+    .sort(([,a],[,b])=>b.orders-a.orders||b.stars/b.count-a.stars/a.count||b.count-a.count);
+  return ranked[0]?.[0];
+}
+
 function decorate(state, listing, result) {
+  delete result.sellerOfMonth;
+  result.sellerVerified=state.sellerVerifications?.some(v=>v.sellerEmail===listing.email&&v.status==='verified')||false;
   delete result.shopSlug;
   delete result.volumeDeal;
   const settings = getSettings(state, listing.email);
@@ -211,4 +237,4 @@ function handle(ctx) {
   return send(200, settingsView(state, settings));
 }
 
-module.exports = { handle, decorate, alertStock, price };
+module.exports = { handle, sellerOfMonth, decorate, alertStock, price };

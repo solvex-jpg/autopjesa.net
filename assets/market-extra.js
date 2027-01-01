@@ -92,3 +92,61 @@
   };
   window.apUI={el,icon,tr};
 })();
+
+// Keep the vehicle picker and seller stories together above the categories.
+(()=>{
+  const {el,tr}=window.apUI;
+  const stories=el('site-stories'),categories=document.querySelector('.site-discover');
+  if(stories&&categories)categories.before(stories);
+  el('quick-quotes').onclick=event=>{
+    event.preventDefault();
+    el('wanted-board').scrollIntoView({block:'start'});
+    if(currentUser())el('wanted-create').click();
+    else el('wanted-create').focus({preventScroll:true});
+  };
+  const form=el('wanted-form');
+  form.elements.urgent.onchange=()=>{
+    if(form.elements.urgent.checked)form.elements.autoMatch.checked=true;
+    form.elements.autoMatch.disabled=form.elements.urgent.checked;
+  };
+  const install=document.createElement('button');
+  install.type='button';install.className='ap-install';
+  install.textContent=tr('Instalo AUTOPJESA','Install AUTOPJESA');
+  document.querySelector('.footer-brand')?.append(install);
+  let promptEvent;
+  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  install.hidden=!apple||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();promptEvent=event;install.hidden=false;
+  });
+  window.addEventListener('appinstalled',()=>{install.hidden=true;promptEvent=null});
+  install.onclick=async()=>{
+    if(!promptEvent)return toast(tr('Në Safari, prek Ndaj dhe pastaj Shto në ekranin kryesor.','In Safari choose Share, then Add to Home Screen.'));
+    const event=promptEvent;promptEvent=null;install.hidden=true;
+    await event.prompt();
+  };
+  // Only show public city names, never the visitor's precise position.
+  window.nearbyPlot=results=>{
+    const cities=[...new Set(results.map(r=>r.item.city).filter(city=>Object.hasOwn(kosovoCityCoordinates,city)))];
+    if(!cities.length)return '';
+    const occupied=[];
+    const pins=cities.map((city,index)=>{
+      const [lat,lon]=kosovoCityCoordinates[city];
+      const x=Math.round(36+(lon-20.28)*155), y=Math.round(230-(lat-42.2)*233);
+      let py=y;
+      while(occupied.some(([a,b])=>Math.hypot(a-x,b-py)<35))py+=35;
+      occupied.push([x,py]);
+      return `<button type="button" title="${safe(city)}" aria-label="${safe(city)}" data-near-city="${safe(city)}" aria-pressed="false" style="left:${x/2.9}%;top:${py/2.7}%">${index+1}</button>`;
+    }).join('');
+    return `<div class="city-plot"><div><svg viewBox="0 0 290 270" aria-hidden="true"><path fill="#469c8c23" stroke="#559b91" d="M15 126 42 94 72 83 92 43 124 12 155 52 191 20 224 74 219 98 277 140 249 185 201 207 174 249 143 224 123 260 82 224 35 197Z"/></svg>${pins}</div><div><b>${tr('Harta e rezultateve','Results map')}</b><small>${tr('Pozita të përafërta. Prek qytetin për të filtruar.','Approximate positions. Tap a city to filter.')}</small>${cities.map((city,i)=>`<button type="button" data-near-city="${safe(city)}" aria-pressed="false">${i+1} · ${safe(city)}</button>`).join('')}</div></div>`;
+  };
+  el('nearby-results').addEventListener('click',e=>{
+    const button=e.target.closest('[data-near-city]');
+    if(!button)return;
+    const city=button.getAttribute('aria-pressed')==='true'?'':button.dataset.nearCity;
+    for(const b of e.currentTarget.querySelectorAll('[data-near-city]'))b.setAttribute('aria-pressed',String(b.dataset.nearCity===city));
+    for(const b of e.currentTarget.querySelectorAll('[data-nearby-listing]')){
+      b.hidden=!!city&&listings.find(l=>l.id===b.dataset.nearbyListing)?.city!==city;
+    }
+  });
+})();

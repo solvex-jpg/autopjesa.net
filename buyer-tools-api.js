@@ -88,7 +88,7 @@ function matchWanted(state, listing, specific) {
     if (!matchesWanted(listing, wanted) || !availableStock(state, listing, wanted.email)) continue;
     matches.push({ sellerEmail: listing.email, listingId: listing.id });
     notify(state, listing.email, { type: 'wanted-match', wanted_id: wanted.id,
-      message: 'Një blerës po kërkon ' + wanted.title + '. Mund t’i ofrosh ' + listing.title + '.' });
+      message: (wanted.urgentUntil>Date.now()?'Urgjente · ':'')+'Një blerës po kërkon ' + wanted.title + '. Mund t’i ofrosh ' + listing.title + '.' });
   }
 }
 
@@ -121,7 +121,7 @@ function wantedView(state, email) {
         const deal = accepted && state.listingOffers?.find(row => row.id === offer.dealId);
         const valid = listing?.email === offer.sellerEmail && availableStock(state, listing, wanted.email) > 0 &&
           Number(listing.price) >= offer.priceEUR;
-        return { ...offer, accepted, ordered: deal?.status === 'ordered', valid };
+        return { ...offer, verified:state.sellerVerifications?.some(v=>v.sellerEmail===offer.sellerEmail&&v.status==='verified')||false, accepted, ordered: deal?.status === 'ordered', valid };
       })
     }];
   });
@@ -134,6 +134,7 @@ function buildWanted(source, email, name, id = randomUUID()) {
     make: clean(source?.make, 50), model: clean(source?.model, 60), category: clean(source?.category, 50),
     year: clean(source?.year, 4), city: clean(source?.city, 50), oem: clean(source?.oem, 40).toUpperCase()
   };
+  if(source?.urgent===true){entry.urgentUntil=entry.created+day;entry.autoMatch=true}
   if(source?.bidHours){
     if(![24,48,72].includes(source.bidHours))return null;
     entry.bidUntil=entry.created+source.bidHours*3600000;

@@ -158,6 +158,7 @@ openDetail = function (id) {
     return Array.isArray(cars)?cars.filter(c=>c?.make&&c.model):[];
   }
   let cars=readCars(), garage=cars[0];
+  window.preferredVehicle=()=>garage;
   const comparison = new Set();
   const toolbar = document.createElement('section');
   toolbar.className = 'site-garage';
@@ -170,10 +171,10 @@ openDetail = function (id) {
   const removeCar=document.createElement('button');
   removeCar.type='button';removeCar.textContent='Hiq makinën';
   summary.after(picker,removeCar);
-  picker.onchange=()=>{garage=cars[Number(picker.value)];refresh()};
+  picker.onchange=()=>{garage=cars[Number(picker.value)];refresh();renderListings()};
   removeCar.onclick=()=>{
     const rest=cars.filter(c=>c!==garage);
-    if(saveSetting(garageListKey(),rest)){cars=rest;garage=cars[0];refresh()}
+    if(saveSetting(garageListKey(),rest)){cars=rest;garage=cars[0];refresh();renderListings()}
   };
   const action = key => toolbar.querySelector('[data-action="' + key + '"]');
   const dialog = document.createElement('dialog');
@@ -249,7 +250,7 @@ openDetail = function (id) {
     if (!make.value || !model.value) { toast('Zgjidh markën dhe modelin e makinës.'); make.focus(); return; }
     const next = {make:make.value, model:window.selectedVehicleModel(), year:year.value};
     const updated=[next,...cars.filter(c=>c.make!==next.make||c.model!==next.model||c.year!==next.year)];
-    if (saveSetting(garageListKey(), updated)) { cars=updated;garage = next; refresh(); toast('Makina u ruajt.'); }
+    if (saveSetting(garageListKey(), updated)) { cars=updated;garage = next; refresh();renderListings(); toast('Makina u ruajt.'); }
   });
   action('apply').addEventListener('click', () => {
     make.value = garage.make;
@@ -393,6 +394,7 @@ openDetail = function (id) {
     cars=readCars();garage=cars[0];
     favorites = savedParts();
     comparison.clear();
+    renderListings();
     if (dialog.open) dialog.close();
     refresh();
   });

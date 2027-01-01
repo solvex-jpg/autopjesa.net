@@ -559,14 +559,11 @@
     const [x,y]=pinPosition(next,i);
     const [px,py]=cabin?[u,v]:layout.remap(u,v);
     const outline=box?'M'+(px-w/2)+' '+(py-h/2)+'h'+w+'v'+h+'h-'+w+'Z':w;
-    const number=String(i+1).padStart(2,'0');
     const pin=document.createElement('button');
-    pin.type='button';pin.className='map-pin';pin.dataset.number=number;
-    const badge=document.createElement('span');
-    badge.textContent=number;
+    pin.type='button';pin.className='map-pin';
     const caption=document.createElement('strong');
     caption.textContent=label(category);
-    pin.append(badge,caption);
+    pin.append(caption);
     pin.style.left=x/1902*100+'%';pin.style.top=(cabin?(y+190)/1207:(y+114)/1055)*100+'%';
     pin.style.setProperty('--delay',i*52+'ms');
     pin.dataset.carCategory=category;
@@ -633,7 +630,7 @@
     for(const {row,pin,svg,category,name,arrow,index} of pairs){
       const on=diagramFilters.size?diagramFilters.has(category)||keys[index].some(k=>diagramFilters.has(k)):category===activeFilter||(category==='Goma & disqe'&&['Goma','Fellne'].includes(activeFilter));
       if(!diagramFilters.size&&activeFilter!=='Të gjitha'&&!selected.length)selected.push(label(activeFilter));
-      pin.setAttribute('aria-label',pin.dataset.number+' · '+name.textContent);
+      pin.setAttribute('aria-label',name.textContent);
       pin.title=name.textContent;
       if(pin.lastElementChild.textContent!==name.textContent)pin.lastElementChild.textContent=name.textContent;
       for(const el of [row,pin,svg])el.classList.toggle('part-selected',on);

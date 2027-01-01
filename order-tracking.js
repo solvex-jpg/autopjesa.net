@@ -17,6 +17,15 @@
       progress.setAttribute('aria-label', `Përcjellja e porosisë: ${order.status || steps[0]}`);
       progress.innerHTML = steps.map((step, stepIndex) => `<span class="${stepIndex <= statusIndex ? 'is-complete' : ''}">${step}</span>`).join('');
       card.append(progress);
+      for(const [email,shipment] of Object.entries(order.shipments||{})){
+        const info=document.createElement('p');
+        info.className='shipment-info';
+        info.textContent=(order.items.find(i=>i.sellerEmail===email)?.seller||'Shitësi')+' · '+shipment.carrier+' · '+shipment.code;
+        const copy=document.createElement('button');
+        copy.type='button';copy.textContent='Kopjo kodin';
+        copy.onclick=async()=>{try{await navigator.clipboard.writeText(shipment.code);copy.textContent='U kopjua'}catch{toast(shipment.code)}};
+        info.append(copy);card.append(info);
+      }
     });
     const wrap = document.getElementById('seller-incoming-wrap');
     if (!wrap) return;
@@ -25,7 +34,9 @@
       const items = order.sellerItems || [];
       const total = items.reduce((sum, item) => sum + Number(item.price || 0) * (Number(item.quantity) || 1), 0);
       const status = order.sellerStatus || 'Në pritje të shitësit';
-      return `<article class="customer-order-card seller-incoming-card"><div class="customer-order-top"><div><small>Kërkesë · ${new Date(order.created).toLocaleDateString(window.getSiteLocale(), { dateStyle: 'medium' })} · ${safe(order.buyerEmail)}</small><b>${safe(items.map(item => `${item.quantity || 1} × ${item.title}`).join(', '))}</b></div><span class="customer-order-status">${safe(status)}</span></div><div class="customer-order-bottom"><span>${items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0)} artikuj në porosinë tënde</span><strong>${fmt(total)}</strong></div>${status !== 'E përfunduar' && status !== 'E refuzuar' ? `<label class="seller-order-update">Përditëso statusin<select data-order-status="${safe(order.id)}"><option value="" selected disabled>Zgjidh statusin</option>${statusChoices.map(choice => `<option>${choice}</option>`).join('')}</select></label>` : ''}</article>`;
+      const shipment=order.shipments?.[user.email];
+      const tracking=`<details class="shipment-edit"><summary>Gjurmimi i dërgesës (opsional)</summary><label>Posta<input maxlength="48" name="carrier" value="${safe(shipment?.carrier||'')}"></label><label>Kodi i gjurmimit<input maxlength="48" name="tracking" value="${safe(shipment?.code||'')}"></label><small>Plotëso para se të zgjedhësh “E dërguar”.</small></details>`;
+      return `<article class="customer-order-card seller-incoming-card"><div class="customer-order-top"><div><small>Kërkesë · ${new Date(order.created).toLocaleDateString(window.getSiteLocale(), { dateStyle: 'medium' })} · ${safe(order.buyerEmail)}</small><b>${safe(items.map(item => `${item.quantity || 1} × ${item.title}`).join(', '))}</b></div><span class="customer-order-status">${safe(status)}</span></div><div class="customer-order-bottom"><span>${items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0)} artikuj në porosinë tënde</span><strong>${fmt(total)}</strong></div>${status !== 'E përfunduar' && status !== 'E refuzuar' ? `${tracking}<label class="seller-order-update">Përditëso statusin<select data-order-status="${safe(order.id)}"><option value="" selected disabled>Zgjidh statusin</option>${statusChoices.map(choice => `<option>${choice}</option>`).join('')}</select></label>` : ''}</article>`;
     }).join('');
   };
 
@@ -103,11 +114,14 @@
   document.getElementById('seller-incoming-orders').addEventListener('change', async event => {
     const select = event.target.closest('[data-order-status]');
     if (!select || !select.value) return;
+    const card=select.closest('article');
+    const carrier=card.querySelector('[name=carrier]').value.trim(),code=card.querySelector('[name=tracking]').value.trim();
+    const shipment=select.value==='E dërguar'&&(carrier||code)?{carrier,code}:undefined;
     select.disabled = true;
     try {
       const response = await fetch(`/api/orders/${encodeURIComponent(select.dataset.orderStatus)}`, {
         method: 'PATCH', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ status: select.value }),
+        body: JSON.stringify({ status: select.value,shipment }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Statusi nuk u ruajt.');

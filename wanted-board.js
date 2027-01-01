@@ -13,12 +13,29 @@ function saveWantedLocally() {
   catch { toast('Kërkesa nuk u ruajt. Provo përsëri.'); }
 }
 
+const quoteSort=new Map();
+const urgentRequest=item=>!item.closed&&item.urgentUntil>Date.now();
+const withPost=offer=>['post','both'].includes(offer.deliveryMethod)&&offer.shippingPrice!=null
+  ? Math.round((offer.priceEUR+Number(offer.shippingPrice))*100)/100 : null;
+function quoteComparison(item,offers){
+  if(offers.length<2)return '';
+  const options=[['price','Çmimi i pjesës'],['post','Totali me postë'],['warranty','Garancia më e gjatë']];
+  return `<section class="quote-summary"><label>Krahaso ofertat<select data-quote-sort="${safe(item.id)}">${options.map(([k,title])=>`<option value="${k}" ${quoteSort.get(item.id)===k?'selected':''}>${title}</option>`).join('')}</select></label>
+    <div><table><thead><tr><th>Shitësi</th><th>Pjesa</th><th>Me postë</th><th>Garancia</th></tr></thead><tbody>${offers.map(o=>`<tr><th>${safe(o.sellerName)}${o.verified?' ✓':''}${!o.valid?' · Joaktive':''}</th><td>${fmt(o.priceEUR)}</td><td>${withPost(o)==null?(o.deliveryMethod==='pickup'?'Në servis':'Pa çmim'):fmt(withPost(o))}</td><td>${o.warrantyMonths?Number(o.warrantyMonths)+' muaj':'Pa garanci'}</td></tr>`).join('')}</tbody></table></div><small>Totali me postë përfshin dërgesën. Montimi llogaritet veç.</small></section>`;
+}
+document.getElementById('wanted-request-grid').addEventListener('change',event=>{
+  const field=event.target.closest('[data-quote-sort]');
+  if(!field)return;
+  quoteSort.set(field.dataset.quoteSort,field.value);
+  renderWantedRequests();
+  document.querySelector('[data-quote-sort="'+CSS.escape(field.dataset.quoteSort)+'"]')?.focus({preventScroll:true});
+});
 function renderWantedRequests() {
   const grid = document.getElementById('wanted-request-grid');
   const empty = document.getElementById('wanted-empty');
   const user = currentUser();
   const visible = wantedRequests.filter(item => Date.now() - Number(item.created || 0) < 30 * 86400000)
-    .sort((a, b) => Number(b.created) - Number(a.created));
+    .sort((a, b) => Number(urgentRequest(b))-Number(urgentRequest(a))||Number(b.created) - Number(a.created));
   empty.hidden = visible.length > 0;
   const expanded=new Set([...grid.querySelectorAll('[data-wanted-offers]:not([hidden])')].map(node=>node.dataset.wantedOffers));
   grid.innerHTML = visible.map(item => {
@@ -36,9 +53,11 @@ function renderWantedRequests() {
       actions=ownOffers.length?'<button type="button" data-wanted-toggle="'+safe(item.id)+'">Oferta ime</button>':'';
       if(bidding&&item.bestPrice!==0.01)actions+='<button type="button" class="wanted-send-offer" data-wanted-offer="'+safe(item.id)+'">'+(ownOffers.length?'Ule ofertën':'Ofro çmim')+'</button>';
     }
-    const visibleOffers = own ? [...offers].sort((a,b)=>Number(b.valid)-Number(a.valid)||a.priceEUR-b.priceEUR) : ownOffers;
-    const offerCards = visibleOffers.length ? visibleOffers.map(offer => `<article class="wanted-offer-card"><div><b>${safe(offer.productTitle)}</b><small>${safe(offer.sellerName)} · ${safe(offer.condition || 'Gjendja nuk është shënuar')}${offer.deliveryMethod ? ` · ${safe(deliveryName(offer.deliveryMethod))}` : ''}</small><small>Garancia · ${Number(offer.warrantyMonths)||0} muaj ${offer.shippingPrice!=null&&offer.deliveryMethod!=='pickup'?' · Posta '+fmt(offer.shippingPrice):''}</small>${offer.installationAvailable ? `<small>Montimi në servis: +${fmt(offer.installationPrice)}</small>` : ''}${offer.message ? `<p>${safe(offer.message)}</p>` : ''}</div><strong>${fmt(offer.priceEUR)}</strong><button type="button" class="wanted-chat" data-wanted-chat="${safe(offer.sellerEmail)}" data-wanted-name="${safe(offer.sellerName)}" data-wanted-listing="${safe(offer.listingId)}">Bisedo</button><button type="button" class="wanted-product-link" data-offer-listing="${safe(offer.listingId)}">Shiko pjesën</button>${own&&offer.ordered?'<small>Porositur</small>':own&&offer.accepted?'<button data-deal="'+safe(offer.dealId)+'">Vazhdo me porosinë</button>':own&&offer.valid&&!item.closed?'<button data-choose="'+safe(offer.id)+'">Zgjidh ofertën</button>':''}</article>`).join('') : own ? '<p class="wanted-no-offers">Ende nuk ke oferta. Shitësit mund të të dërgojnë ofertë për pjesën që po kërkon.</p>' : '';
-    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy"><b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}${auction}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" ${expanded.has(item.id)?'':'hidden'}>${offerCards}</div>` : ''}</div></article>`;
+    const mode=quoteSort.get(item.id);
+    const rank=o=>mode==='post'?withPost(o)??Infinity:mode==='warranty'?-(o.warrantyMonths||0):o.priceEUR;
+    const visibleOffers=own?[...offers].sort((a,b)=>Number(b.valid)-Number(a.valid)||rank(a)-rank(b)||a.priceEUR-b.priceEUR):ownOffers;
+    const offerCards = visibleOffers.length ? visibleOffers.map(offer => `<article class="wanted-offer-card"><div><b>${safe(offer.productTitle)}</b><small>${safe(offer.sellerName)}${offer.verified?' · ✓ Biznes i verifikuar':''} · ${safe(offer.condition || 'Gjendja nuk është shënuar')}${offer.deliveryMethod ? ` · ${safe(deliveryName(offer.deliveryMethod))}` : ''}</small><small>Garancia · ${Number(offer.warrantyMonths)||0} muaj ${offer.shippingPrice!=null&&offer.deliveryMethod!=='pickup'?' · Posta '+fmt(offer.shippingPrice):''}</small>${offer.installationAvailable ? `<small>Montimi në servis: +${fmt(offer.installationPrice)}</small>` : ''}${offer.message ? `<p>${safe(offer.message)}</p>` : ''}</div><strong>${fmt(offer.priceEUR)}</strong><button type="button" class="wanted-chat" data-wanted-chat="${safe(offer.sellerEmail)}" data-wanted-name="${safe(offer.sellerName)}" data-wanted-listing="${safe(offer.listingId)}">Bisedo</button><button type="button" class="wanted-product-link" data-offer-listing="${safe(offer.listingId)}">Shiko pjesën</button>${own&&offer.ordered?'<small>Porositur</small>':own&&offer.accepted?'<button data-deal="'+safe(offer.dealId)+'">Vazhdo me porosinë</button>':own&&offer.valid&&!item.closed?'<button data-choose="'+safe(offer.id)+'">Zgjidh ofertën</button>':''}</article>`).join('') : own ? '<p class="wanted-no-offers">Ende nuk ke oferta. Shitësit mund të të dërgojnë ofertë për pjesën që po kërkon.</p>' : '';
+    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy">${urgentRequest(item)?'<strong class="quote-urgent">Urgjente</strong>':''}<b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}${auction}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" ${expanded.has(item.id)?'':'hidden'}>${own?quoteComparison(item,visibleOffers):''}${offerCards}</div>` : ''}</div></article>`;
   }).join('');
 }
 
@@ -106,7 +125,18 @@ document.getElementById('wanted-create').addEventListener('click', () => {
     openAuth('register');
     return;
   }
-  document.getElementById('wanted-form').reset();
+  const requestForm=document.getElementById('wanted-form');
+  requestForm.reset();
+  const fields=requestForm.elements;
+  fields.autoMatch.disabled=false;
+  const vehicle=vehicleFilter;
+  if(vehicle){
+    fields.make.value=vehicle.make;
+    fields.model.value=vehicle.model.split(' · ')[0];
+    fields.year.value=vehicle.year||'';
+  }
+  if(activeFilter!=='Të gjitha')fields.category.value=activeFilter;
+  fields.title.value=document.getElementById('search-input').value.trim().slice(0,90);
   document.getElementById('wanted-error').textContent = '';
   showModal('wanted-modal');
 });
@@ -133,7 +163,7 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
     return;
   }
   const request = {
-    id: crypto.randomUUID(), title, description, make, model, bidHours:Number(data.get('bidHours')), autoMatch:data.has('autoMatch'), oem:String(data.get('oem')||'').trim(),
+    id: crypto.randomUUID(), title, description, make, model, bidHours:Number(data.get('bidHours')), urgent:data.has('urgent'), autoMatch:data.has('autoMatch')||data.has('urgent'), oem:String(data.get('oem')||'').trim(),
     category: String(data.get('category') || '').trim(),
     year: String(data.get('year') || '').trim(), city: String(data.get('city') || '').trim(),
     name: user.accountType === 'business' && user.businessName ? user.businessName : user.name,

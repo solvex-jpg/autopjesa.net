@@ -838,6 +838,7 @@ async function handleApi(request, response, url) {
     const state = readAppState(), email = sessionCookie(request);
     const id = url.searchParams.get('id');
     const listings = state.listings.filter(item => (!id || item.id === id) && (item.email === email || (!item.adminHidden && item.status !== 'sold')));
+    const monthlySeller=sellerTools.sellerOfMonth(state);
     const handles = new Map();
     const rewardWeeks = new Map();
     for (const account of readAccounts()) {
@@ -855,6 +856,7 @@ async function handleApi(request, response, url) {
       const award = rewardWeeks.get(item.businessPackageId);
       if (award?.email === item.email && award && award.week.posts.includes(item.id)) result.rewardUntil = award.week.expiresAt;
       sellerTools.decorate(state, item, result);
+      result.sellerOfMonth=Boolean(monthlySeller&&monthlySeller===item.email);
       if (item.email !== email) {
         delete result.invoiceBuyerEmail;
         result.quantity = availableStock(state, item, email);
@@ -871,7 +873,7 @@ async function handleApi(request, response, url) {
     catch (error) { return json(response, error.statusCode || 400, { error: 'invalid_request' }); }
     if (!Array.isArray(body?.listings) || body.listings.length > 1000) return json(response, 400, { error: 'invalid_listings' });
     const own = body.listings.filter(item => item && item.email === email && typeof item.id === 'string' && typeof item.title === 'string')
-      .map(({ discountFrom, promotion, shopSlug, volumeDeal, ...item }) => ({ ...item, title: item.title.slice(0, 120) }));
+      .map(({ discountFrom, promotion, shopSlug, volumeDeal, sellerVerified, sellerOfMonth, ...item }) => ({ ...item, title: item.title.slice(0, 120) }));
     if (request.method === 'PATCH' && (!own.length || own.length !== body.listings.length)) {
       return json(response, 400, { error: 'invalid_listing_owner', message: 'Postimi nuk i përket llogarisë tënde.' });
     }
@@ -975,7 +977,7 @@ async function handleApi(request, response, url) {
     const visible = orders.filter(order => order.buyerEmail === email || order.sellerEmails?.includes(email)).map(order => {
       if (order.buyerEmail === email) return { ...order, sellerItems: order.items };
       const sellerItems = order.items.filter(item => item.sellerEmail === email);
-      return { ...order, items: sellerItems, sellerItems, sellers: [...new Set(sellerItems.map(item => item.seller))], sellerEmails: [email], total: sellerItems.reduce((sum, item) => sum + Number(item.price || 0) * (Number(item.quantity) || 1), 0), sellerStatus: order.sellerStatuses?.[email] || 'Në pritje të shitësit' };
+      return { ...order, shipments: {[email]:order.shipments?.[email]}, items: sellerItems, sellerItems, sellers: [...new Set(sellerItems.map(item => item.seller))], sellerEmails: [email], total: sellerItems.reduce((sum, item) => sum + Number(item.price || 0) * (Number(item.quantity) || 1), 0), sellerStatus: order.sellerStatuses?.[email] || 'Në pritje të shitësit' };
     });
     return json(response, 200, { orders: visible });
   }
@@ -1042,6 +1044,16 @@ async function handleApi(request, response, url) {
     if (['E refuzuar', 'E përfunduar'].includes(previousStatus) && previousStatus !== body.status) {
       return json(response, 409, { error: 'order_closed' });
     }
+    if(body.shipment!=null){
+      const {carrier,code}=body.shipment;
+      if(body.status!=='E dërguar'||typeof carrier!=='string'||typeof code!=='string'||
+        !/^[\p{L}\d .&'’-]{2,48}$/u.test(carrier.trim())||!/^[A-Za-z0-9-]{4,48}$/.test(code.trim())){
+        return json(response,400,{error:'invalid_shipment',message:'Kontrollo emrin e postës dhe kodin e gjurmimit.'});
+      }
+      order.shipments||={};
+      order.shipments[email]={carrier:carrier.trim(),code:code.trim()};
+    }
+    if(body.status==='E refuzuar'&&order.shipments)delete order.shipments[email];
     // Legacy orders never deducted stock. Each seller restores only their own lines once.
     if (order.stockDeducted && body.status === 'E refuzuar' && previousStatus !== body.status) {
       for (const item of order.items.filter(line => line.sellerEmail === email)) {
@@ -1066,7 +1078,7 @@ async function handleApi(request, response, url) {
     order.status = statuses.every(status => status === 'E përfunduar') ? 'E përfunduar' : statuses.some(status => status === 'E refuzuar') ? 'E refuzuar' : statuses.some(status => status === 'E dërguar') ? 'E dërguar' : statuses.some(status => status === 'E pranuar') ? 'E pranuar' : 'Në pritje të shitësit';
     if (order.status==='E përfunduar') events.rewardInvitation(state,order,readAccounts());
     writeAppState(state);
-    return json(response, 200, { order: { ...order, sellerItems: order.items.filter(item => item.sellerEmail === email), sellerStatus: order.sellerStatuses[email] } });
+    return json(response, 200, { order: { ...order, shipments:{[email]:order.shipments?.[email]}, sellerItems: order.items.filter(item => item.sellerEmail === email), sellerStatus: order.sellerStatuses[email] } });
   }
 
   if (url.pathname === '/api/account-data' && request.method === 'GET') {
@@ -1254,6 +1266,7 @@ async function handleApi(request, response, url) {
         sellerEmails: (order.sellerEmails || []).map(value => value === email ? newEmail : value),
         items: (order.items || []).map(item => ({ ...item, sellerEmail: item.sellerEmail === email ? newEmail : item.sellerEmail })),
         sellerStatuses: Object.fromEntries(Object.entries(order.sellerStatuses || {}).map(([key, value]) => [key === email ? newEmail : key, value])),
+        shipments: Object.fromEntries(Object.entries(order.shipments || {}).map(([key,value])=>[key===email?newEmail:key,value])),
         sellerCompletedAt: Object.fromEntries(Object.entries(order.sellerCompletedAt || {}).map(([key, value]) => [key === email ? newEmail : key, value])),
       }));
       if (state.accounts[email]) {

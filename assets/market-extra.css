@@ -95,3 +95,45 @@ dialog.ap-storefront{width:min(940px,94vw)}
 .ap-qr svg{width:100%;height:auto;max-width:340px;display:block;margin:auto;background:white}
 #listing-grid .ap-sale-chip,#detail-content .ap-sale-chip{position:relative;z-index:2;border:0;background:#ffba75;color:#181923;font-size:13px;font-weight:750;margin:10px;padding:9px 14px;border-radius:15px;cursor:pointer}
 body .business-verified-badge{color:#fff;background:#1762ca;display:inline-flex;padding:5px 10px;align-items:center;border-radius:15px;font-weight:750;font-size:12px}
+
+/* Buyer requests, quotes and order tracking */
+html[data-theme] body #search-ai-button[hidden],.ap-install[hidden],#nearby-results [hidden],.wanted-offer-list[hidden]{display:none!important}
+html[data-theme] body .ap-quick #quick-quotes{background:#ff693d;color:#161515;border:1px solid #ff805d;padding:7px 12px;font-weight:800}
+html[data-theme] body .ap-quick #quick-quotes:hover{background:#ffa78c;color:#110e0b}
+#car-parts-panel .map-stage .map-pin{padding-inline:9px}
+#account-menu :is(#account-menu-orders,#account-menu-finances,#account-menu-logout){border-top:1px solid var(--stroke,#8884)}
+#wanted-board{scroll-margin-top:92px}
+.wanted-request-card:has(.wanted-offer-list:not([hidden])){grid-column:1/-1}
+.wanted-request-copy,.wanted-offer-list,.quote-summary{min-width:0}
+.quote-summary{padding:12px;border:1px solid #8997a950;border-radius:12px;background:var(--surface,#fff);color:var(--text,#162230)}
+.quote-summary label,.shipment-info{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;font-weight:750;font-size:14px}
+.quote-summary select,.shipment-edit input,.shipment-info button,.ap-install{padding:8px 10px;border-radius:8px;background:var(--surface,#fff);color:var(--text,#162230);border:1px solid #8793a570;font:inherit}
+.quote-summary>div{overflow:auto;margin:9px 0}
+.quote-summary table{font-size:13px;width:100%;border-collapse:collapse;text-align:left;color:inherit}
+.quote-summary :is(th,td){padding:9px 7px;white-space:nowrap;border-bottom:1px solid #8493a436}
+.quote-summary thead{background:#8697a914}
+.quote-summary tbody tr:first-child{background:#27997e14}
+.quote-urgent,.shop-trust,.shop-award{display:inline-block;border-radius:6px;padding:4px 7px;margin:3px 6px 4px 0;font:750 11px/1.25 var(--font,sans-serif)}
+.quote-urgent{background:#a52b16;color:white}
+html body .listing-card .shop-trust{background:#d8f7ec!important;color:#075b46!important}
+html body .listing-card .shop-award{background:#ffeab2!important;color:#654000!important}
+.shipment-edit,.shipment-info{margin:9px 0;font-size:13px;overflow-wrap:anywhere}
+.shipment-edit summary{cursor:pointer;font-weight:700}
+.shipment-edit label{display:grid;gap:4px;margin:9px 0}
+.shipment-edit input{width:100%}
+.city-plot{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px;padding:14px;border:1px solid #8291a744;border-radius:14px}
+.city-plot>div:first-child{position:relative;width:min(55%,290px)}
+.city-plot svg{display:block;width:100%}
+.city-plot>div+div{display:grid;gap:6px;max-width:230px}
+.city-plot small{font-size:12px}
+.city-plot button{padding:7px;border:1px solid #8192a755;color:inherit;border-radius:8px;background:transparent;text-align:left;font-size:13px;font-weight:750}
+.city-plot>div:first-child button{position:absolute;translate:-50% -50%;background:#16283d;color:#fff;border-radius:50%;width:27px;height:27px;padding:0;text-align:center}
+.city-plot button[aria-pressed=true]{background:#ff734a!important;color:#1b120e!important}
+@media(max-width:610px){
+ #car-parts-panel .map-stage .map-pin{padding-inline:2px}
+ .city-plot{flex-direction:column}.city-plot>div:first-child{width:min(100%,270px)}
+ .city-plot>div+div{width:100%;max-width:none}
+ .ap-quick #quick-quotes svg{display:none}
+ .wanted-request-card:has(.quote-summary) .wanted-request-icon{display:none}
+ .wanted-request-card:has(.quote-summary){display:block}
+}

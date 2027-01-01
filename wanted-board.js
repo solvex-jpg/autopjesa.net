@@ -15,13 +15,13 @@ function saveWantedLocally() {
 
 const quoteSort=new Map();
 const urgentRequest=item=>!item.closed&&item.urgentUntil>Date.now();
-const withPost=offer=>['post','both'].includes(offer.deliveryMethod)&&offer.shippingPrice!=null
-  ? Math.round((offer.priceEUR+Number(offer.shippingPrice))*100)/100 : null;
+const withPost=(offer,units=1)=>['post','both'].includes(offer.deliveryMethod)&&offer.shippingPrice!=null
+  ? Math.round((offer.priceEUR*units+Number(offer.shippingPrice))*100)/100 : null;
 function quoteComparison(item,offers){
   if(offers.length<2)return '';
   const options=[['price','Çmimi i pjesës'],['post','Totali me postë'],['warranty','Garancia më e gjatë']];
   return `<section class="quote-summary"><label>Krahaso ofertat<select data-quote-sort="${safe(item.id)}">${options.map(([k,title])=>`<option value="${k}" ${quoteSort.get(item.id)===k?'selected':''}>${title}</option>`).join('')}</select></label>
-    <div><table><thead><tr><th>Shitësi</th><th>Pjesa</th><th>Me postë</th><th>Garancia</th></tr></thead><tbody>${offers.map(o=>`<tr><th>${safe(o.sellerName)}${o.verified?' ✓':''}${!o.valid?' · Joaktive':''}</th><td>${fmt(o.priceEUR)}</td><td>${withPost(o)==null?(o.deliveryMethod==='pickup'?'Në servis':'Pa çmim'):fmt(withPost(o))}</td><td>${o.warrantyMonths?Number(o.warrantyMonths)+' muaj':'Pa garanci'}</td></tr>`).join('')}</tbody></table></div><small>Totali me postë përfshin dërgesën. Montimi llogaritet veç.</small></section>`;
+    <div><table><thead><tr><th>Shitësi</th><th>Çmimi për copë</th><th>Me postë</th><th>Garancia</th></tr></thead><tbody>${offers.map(o=>`<tr><th>${safe(o.sellerName)}${o.verified?' ✓':''}${!o.valid?' · Joaktive':''}</th><td>${fmt(o.priceEUR)}</td><td>${withPost(o,item.units)==null?(o.deliveryMethod==='pickup'?'Në servis':'Pa çmim'):fmt(withPost(o,item.units))}</td><td>${o.warrantyMonths?Number(o.warrantyMonths)+' muaj':'Pa garanci'}</td></tr>`).join('')}</tbody></table></div><small>Totali me postë përfshin dërgesën. Montimi llogaritet veç.</small></section>`;
 }
 document.getElementById('wanted-request-grid').addEventListener('change',event=>{
   const field=event.target.closest('[data-quote-sort]');
@@ -30,13 +30,68 @@ document.getElementById('wanted-request-grid').addEventListener('change',event=>
   renderWantedRequests();
   document.querySelector('[data-quote-sort="'+CSS.escape(field.dataset.quoteSort)+'"]')?.focus({preventScroll:true});
 });
+let intent='all',saleCount=0;
+const requestFormFields=document.getElementById('wanted-form').elements;
+requestFormFields.category.innerHTML=document.getElementById('listing-form').elements.category.innerHTML;
+requestFormFields.bidHours.onchange=()=>{
+  requestFormFields.days.closest('label').hidden=!!Number(requestFormFields.bidHours.value);
+};
+function setIntent(next){
+  intent=next;
+  document.querySelectorAll('[data-intent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.intent===next)));
+  document.getElementById('wanted-board').hidden=next==='sale';
+  document.getElementById('stock-filter').hidden=next==='wanted';
+}
+document.querySelectorAll('[data-intent]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.intent==='wanted'&&window.photoMatches)clearListingFilters();
+  setIntent(b.dataset.intent);
+  renderWantedRequests();
+});
+window.resetIntent=()=>setIntent('all');
+window.updateIntentResults=count=>{saleCount=count;renderWantedRequests()};
+saleCount=Number(document.getElementById('listing-count').textContent);
+document.querySelectorAll('a[href="#wanted-board"]').forEach(a=>a.addEventListener('click',()=>{
+  if(intent==='sale'){setIntent('all');renderWantedRequests()}
+}));
+function requestMatches(row,search){
+  if(!matchesPartCategory(row)||!search(row)||!compatibleWithVehicle(row))return false;
+  if(vehicleFilter?.year&&row.year&&String(vehicleFilter.year)!==String(row.year))return false;
+  if(conditionFilter&&row.preference&&row.preference!==conditionFilter)return false;
+  if(priceRangeFilter){
+    const [low,high]=priceRangeFilter.replace('+','').split('-').map(Number);
+    if(!row.budget||row.budget<low||(high&&(low?row.budget>=high:row.budget>high)))return false;
+  }
+  return !window.photoMatches;
+}
+async function requestPhoto(file){
+  if(!file?.size)return '';
+  const src=await photoAsData(file,true);
+  const image=new Image();
+  image.src=src;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=320;
+  canvas.getContext('2d').drawImage(image,0,0,320,320);
+  return canvas.toDataURL('image/jpeg',.74);
+}
 function renderWantedRequests() {
   const grid = document.getElementById('wanted-request-grid');
   const empty = document.getElementById('wanted-empty');
   const user = currentUser();
-  const visible = wantedRequests.filter(item => Date.now() - Number(item.created || 0) < 30 * 86400000)
+  const search=window.listingSearch(searchTerm);
+  const visible = wantedRequests.filter(item => requestMatches(item,search)&&
+    (item.email===user?.email||!item.offerUntil||item.offerUntil>Date.now()||item.offers?.length)&&Date.now() - Number(item.created || 0) < 30 * 86400000)
     .sort((a, b) => Number(urgentRequest(b))-Number(urgentRequest(a))||Number(b.created) - Number(a.created));
+  const order=document.getElementById('sort-button').value;
+  if(order==='old')visible.reverse();
+  if(order==='cheap'||order==='dear')visible.sort((a,b)=>Number(!a.budget)-Number(!b.budget)||(a.budget-b.budget)*(order==='cheap'?1:-1));
+  const sales=intent==='wanted'?0:saleCount;
+  document.getElementById('listing-grid').hidden=!sales;
+  document.getElementById('empty-state').hidden=intent==='wanted'||sales>0||(intent==='all'&&visible.length>0);
+  document.getElementById('listing-count').textContent=sales+(intent==='sale'?0:visible.length);
   empty.hidden = visible.length > 0;
+  empty.querySelector('b').textContent=wantedRequests.length?'Nuk u gjetën kërkesa':'Nuk ka kërkesa aktive';
+  empty.querySelector('small').textContent=wantedRequests.length?'Provo të ndryshosh filtrat.':'Bëhu i pari që tregon çfarë pjese po kërkon.';
   const expanded=new Set([...grid.querySelectorAll('[data-wanted-offers]:not([hidden])')].map(node=>node.dataset.wantedOffers));
   grid.innerHTML = visible.map(item => {
     const fitment = [item.make, item.model, item.year].filter(Boolean).join(' · ');
@@ -53,11 +108,12 @@ function renderWantedRequests() {
       actions=ownOffers.length?'<button type="button" data-wanted-toggle="'+safe(item.id)+'">Oferta ime</button>':'';
       if(bidding&&item.bestPrice!==0.01)actions+='<button type="button" class="wanted-send-offer" data-wanted-offer="'+safe(item.id)+'">'+(ownOffers.length?'Ule ofertën':'Ofro çmim')+'</button>';
     }
+    if(!own&&item.offerUntil<=Date.now()&&!item.bidUntil)actions=ownOffers.length?'<button type="button" data-wanted-toggle="'+safe(item.id)+'">Oferta ime</button>':'';
     const mode=quoteSort.get(item.id);
-    const rank=o=>mode==='post'?withPost(o)??Infinity:mode==='warranty'?-(o.warrantyMonths||0):o.priceEUR;
+    const rank=o=>mode==='post'?withPost(o,item.units)??Infinity:mode==='warranty'?-(o.warrantyMonths||0):o.priceEUR;
     const visibleOffers=own?[...offers].sort((a,b)=>Number(b.valid)-Number(a.valid)||rank(a)-rank(b)||a.priceEUR-b.priceEUR):ownOffers;
     const offerCards = visibleOffers.length ? visibleOffers.map(offer => `<article class="wanted-offer-card"><div><b>${safe(offer.productTitle)}</b><small>${safe(offer.sellerName)}${offer.verified?' · ✓ Biznes i verifikuar':''} · ${safe(offer.condition || 'Gjendja nuk është shënuar')}${offer.deliveryMethod ? ` · ${safe(deliveryName(offer.deliveryMethod))}` : ''}</small><small>Garancia · ${Number(offer.warrantyMonths)||0} muaj ${offer.shippingPrice!=null&&offer.deliveryMethod!=='pickup'?' · Posta '+fmt(offer.shippingPrice):''}</small>${offer.installationAvailable ? `<small>Montimi në servis: +${fmt(offer.installationPrice)}</small>` : ''}${offer.message ? `<p>${safe(offer.message)}</p>` : ''}</div><strong>${fmt(offer.priceEUR)}</strong><button type="button" class="wanted-chat" data-wanted-chat="${safe(offer.sellerEmail)}" data-wanted-name="${safe(offer.sellerName)}" data-wanted-listing="${safe(offer.listingId)}">Bisedo</button><button type="button" class="wanted-product-link" data-offer-listing="${safe(offer.listingId)}">Shiko pjesën</button>${own&&offer.ordered?'<small>Porositur</small>':own&&offer.accepted?'<button data-deal="'+safe(offer.dealId)+'">Vazhdo me porosinë</button>':own&&offer.valid&&!item.closed?'<button data-choose="'+safe(offer.id)+'">Zgjidh ofertën</button>':''}</article>`).join('') : own ? '<p class="wanted-no-offers">Ende nuk ke oferta. Shitësit mund të të dërgojnë ofertë për pjesën që po kërkon.</p>' : '';
-    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1"><span class="wanted-request-icon" aria-hidden="true">⌕</span><div class="wanted-request-copy">${urgentRequest(item)?'<strong class="quote-urgent">Urgjente</strong>':''}<b>${safe(item.title)}</b><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}${auction}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" ${expanded.has(item.id)?'':'hidden'}>${own?quoteComparison(item,visibleOffers):''}${offerCards}</div>` : ''}</div></article>`;
+    return `<article class="wanted-request-card" data-request-id="${safe(item.id)}" tabindex="-1">${item.reference?'<img class="request-photo" loading="lazy" src="'+safe(item.reference)+'" alt="">':'<span class="wanted-request-icon" aria-hidden="true">⌕</span>'}<div class="wanted-request-copy"><span class="intent-label wanted">Kërkohet</span>${urgentRequest(item)?'<strong class="quote-urgent">Urgjente</strong>':''}<b>${safe(item.title)}</b><small>${Number(item.units)||1} copë${item.budget?' · Deri '+fmt(item.budget)+' për copë':''}${item.preference?' · '+safe(item.preference):''}${item.offerUntil&&!item.bidUntil?(item.offerUntil<=Date.now()?' · Afati përfundoi':' · Deri më '+safe(new Date(item.offerUntil).toLocaleString(window.getSiteLocale(),{dateStyle:'short',timeStyle:'short'}))):''}</small><small>${safe(item.category)} · ${safe(fitment)} · ${safe(item.city)} · ${safe(timeAgo(item.created))}</small>${item.description ? `<p>${safe(item.description)}</p>` : ''}${own&&item.autoMatch?'<small>Shitës të njoftuar · '+Number(item.sellerCount||0)+'</small>':item.suggested?'<small>Përputhet me stokun tënd</small>':''}${auction}<div class="wanted-request-actions">${actions}</div>${offerCards ? `<div class="wanted-offer-list" data-wanted-offers="${safe(item.id)}" ${expanded.has(item.id)?'':'hidden'}>${own?quoteComparison(item,visibleOffers):''}${offerCards}</div>` : ''}</div></article>`;
   }).join('');
 }
 
@@ -74,9 +130,9 @@ function openWantedOffer(requestId) {
   }
   const request = wantedRequests.find(item => item.id === requestId);
   if (!request || request.email === user.email) return;
-  const products = listings.filter(item => item.email === user.email && item.status !== 'sold');
+  const products = listings.filter(item => item.email === user.email && item.status !== 'sold'&&stockCount(item)>=(request.units||1));
   if (!products.length) {
-    toast('Publiko një produkt në shitje para se të dërgosh ofertë.');
+    toast('Për ofertë duhet të kesh sasinë e kërkuar në stok.');
     return;
   }
   const select = document.getElementById('wanted-offer-product');
@@ -98,7 +154,7 @@ function updateWantedOfferProduct() {
   form.elements.price.max=max.toFixed(2);
   form.elements.price.value=req?.bidUntil?'':max.toFixed(2);
   form.elements.price.placeholder='Deri '+max.toFixed(2)+' €';
-  document.getElementById('wanted-offer-product-info').textContent = `${item.condition || 'Gjendja nuk është shënuar'} · ${deliveryName(item.deliveryMethod || '')}${item.installationAvailable ? ` · Montim +${fmt(item.installationPrice)}` : ''}`;
+  document.getElementById('wanted-offer-product-info').textContent = `${req?.units||1} copë · Ofro çmimin për copë · ${item.condition || 'Gjendja nuk është shënuar'} · ${deliveryName(item.deliveryMethod || '')}${item.installationAvailable ? ` · Montim +${fmt(item.installationPrice)}` : ''}`;
 }
 
 let wantedVersion=0;
@@ -122,20 +178,22 @@ async function refreshWantedRequests() {
 document.getElementById('wanted-create').addEventListener('click', () => {
   if (!currentUser()) {
     toast('Hyr ose krijo llogari për të publikuar kërkesë.');
-    openAuth('register');
+    openAuth('register','wanted');
     return;
   }
   const requestForm=document.getElementById('wanted-form');
   requestForm.reset();
   const fields=requestForm.elements;
   fields.autoMatch.disabled=false;
+  fields.bidHours.onchange();
   const vehicle=vehicleFilter;
   if(vehicle){
     fields.make.value=vehicle.make;
     fields.model.value=vehicle.model.split(' · ')[0];
     fields.year.value=vehicle.year||'';
   }
-  if(activeFilter!=='Të gjitha')fields.category.value=activeFilter;
+  if([...fields.category.options].some(o=>o.value===activeFilter))fields.category.value=activeFilter;
+  fields.preference.value=conditionFilter;
   fields.title.value=document.getElementById('search-input').value.trim().slice(0,90);
   document.getElementById('wanted-error').textContent = '';
   showModal('wanted-modal');
@@ -150,7 +208,7 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
   const submit = form.querySelector('[type="submit"]');
   if (!user) {
     closeModals();
-    openAuth('register');
+    openAuth('register','wanted');
     return;
   }
   const title = String(data.get('title') || '').trim();
@@ -164,6 +222,8 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
   }
   const request = {
     id: crypto.randomUUID(), title, description, make, model, bidHours:Number(data.get('bidHours')), urgent:data.has('urgent'), autoMatch:data.has('autoMatch')||data.has('urgent'), oem:String(data.get('oem')||'').trim(),
+    units:Number(data.get('units')),budget:data.get('budget')?Number(data.get('budget')):null,
+    preference:data.get('preference'),days:Number(data.get('days')),
     category: String(data.get('category') || '').trim(),
     year: String(data.get('year') || '').trim(), city: String(data.get('city') || '').trim(),
     name: user.accountType === 'business' && user.businessName ? user.businessName : user.name,
@@ -173,6 +233,9 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
   submit.disabled = true;
   error.textContent = '';
   try {
+    request.reference=await requestPhoto(data.get('reference'));
+    request.offerUntil=request.created+(request.bidHours||request.days*24)*3600000;
+    if(request.urgent)request.urgentUntil=request.created+86400000;
     if(location.protocol==='file:'){wantedRequests.unshift(request);saveWantedLocally();toast('Kërkesa u ruajt vetëm në këtë pajisje.');}
     else {
     const response=await fetch('/api/wanted',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
@@ -186,6 +249,8 @@ document.getElementById('wanted-form').addEventListener('submit', async event =>
   } finally {
     submit.disabled = false;
   }
+  clearListingFilters();
+  setIntent('wanted');
   renderWantedRequests();
   closeModals();
   document.getElementById('wanted-board').scrollIntoView({ behavior: 'smooth', block: 'center' });

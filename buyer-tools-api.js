@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const {validatedImageData}=require('./image-api');
 const day = 86400000;
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const words = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -82,10 +83,10 @@ function matchesWanted(item, wanted) {
 function matchWanted(state, listing, specific) {
   if (!listing?.email || !numberInStock(listing)) return;
   for (const wanted of specific ? [specific] : state.wantedRequests || []) {
-    if (!wanted.autoMatch || (wanted.bidUntil&&Date.now()>=wanted.bidUntil) || wanted.acceptedId || !liveRequest(wanted) || wanted.email === listing.email) continue;
+    if (!wanted.autoMatch || wanted.offerUntil<=Date.now() || (wanted.bidUntil&&Date.now()>=wanted.bidUntil) || wanted.acceptedId || !liveRequest(wanted) || wanted.email === listing.email) continue;
     const matches = wanted.matches ||= [];
     if (matches.some(match => match.sellerEmail === listing.email)) continue;
-    if (!matchesWanted(listing, wanted) || !availableStock(state, listing, wanted.email)) continue;
+    if (!matchesWanted(listing, wanted) || availableStock(state, listing, wanted.email)<(wanted.units||1) || (wanted.preference&&listing.condition&&listing.condition!==wanted.preference)) continue;
     matches.push({ sellerEmail: listing.email, listingId: listing.id });
     notify(state, listing.email, { type: 'wanted-match', wanted_id: wanted.id,
       message: (wanted.urgentUntil>Date.now()?'Urgjente · ':'')+'Një blerës po kërkon ' + wanted.title + '. Mund t’i ofrosh ' + listing.title + '.' });
@@ -96,7 +97,7 @@ function bestBid(state,wanted,offers){
   const byId=new Map(state.listings.map(p=>[p.id,p]));
   return offers.filter(o=>{
     const p=byId.get(o.listingId);
-    return p?.email===o.sellerEmail&&Number(p.price)>=o.priceEUR&&availableStock(state,p,wanted.email)>0;
+    return p?.email===o.sellerEmail&&Number(p.price)>=o.priceEUR&&availableStock(state,p,wanted.email)>=(wanted.units||1);
   }).sort((a,b)=>a.priceEUR-b.priceEUR)[0];
 }
 
@@ -108,7 +109,7 @@ function wantedView(state, email) {
     const own = email === wanted.email;
     const offers = state.wantedOffers.filter(row => row.requestId === wanted.id);
     const mine = own ? offers : offers.filter(row => row.sellerEmail === email);
-    if (wanted.acceptedId && !own && !mine.length) return [];
+    if ((wanted.acceptedId||wanted.offerUntil<=Date.now()) && !own && !mine.length) return [];
     // Never expose the list of shops matched to a request or competing quotes.
     delete publicFields.acceptedId;
     const match = matches.find(row => row.sellerEmail === email);
@@ -119,7 +120,7 @@ function wantedView(state, email) {
         const listing = byId.get(offer.listingId);
         const accepted = wanted.acceptedId === offer.id;
         const deal = accepted && state.listingOffers?.find(row => row.id === offer.dealId);
-        const valid = listing?.email === offer.sellerEmail && availableStock(state, listing, wanted.email) > 0 &&
+        const valid = listing?.email === offer.sellerEmail && availableStock(state, listing, wanted.email) >= (wanted.units||1) &&
           Number(listing.price) >= offer.priceEUR;
         return { ...offer, verified:state.sellerVerifications?.some(v=>v.sellerEmail===offer.sellerEmail&&v.status==='verified')||false, accepted, ordered: deal?.status === 'ordered', valid };
       })
@@ -134,10 +135,25 @@ function buildWanted(source, email, name, id = randomUUID()) {
     make: clean(source?.make, 50), model: clean(source?.model, 60), category: clean(source?.category, 50),
     year: clean(source?.year, 4), city: clean(source?.city, 50), oem: clean(source?.oem, 40).toUpperCase()
   };
+  entry.units=source?.units??1;
+  entry.preference=source?.preference??'';
+  const days=source?.days??30;
+  if(!Number.isInteger(entry.units)||entry.units<1||entry.units>100||![1,3,7,14,30].includes(days)||!['','E re','E përdorur'].includes(entry.preference))return null;
+  if(source?.budget!=null){
+    const amount=source.budget;
+    if(!Number.isFinite(amount)||amount<=0||amount>1000000||Math.round(amount*100)/100!==amount)return null;
+    entry.budget=amount;
+  }
+  if(source?.reference){
+    if(typeof source.reference!=='string'||!validatedImageData(source.reference,100000))return null;
+    entry.reference=source.reference;
+  }
+  entry.offerUntil=entry.created+days*day;
   if(source?.urgent===true){entry.urgentUntil=entry.created+day;entry.autoMatch=true}
   if(source?.bidHours){
     if(![24,48,72].includes(source.bidHours))return null;
     entry.bidUntil=entry.created+source.bidHours*3600000;
+    entry.offerUntil=entry.bidUntil;
   }
   if (!entry.title || !entry.city || !entry.category || !entry.make ||
     (entry.year && !/^(18|19|20)\d\d$/.test(entry.year))) return null;
@@ -198,10 +214,11 @@ function handleWanted({ request, response, url, state, email, body, json, writeA
     return json(response, 200, { requests:wantedView(state,email) });
   }
   if (path === '/api/wanted/offers') {
+    if(wanted.offerUntil<=Date.now())return fail(409,'expired','Afati i ofertave përfundoi.');
     if (wanted.email === email) return fail(403, 'own_request', 'Nuk mund t’i bësh ofertë vetes.');
     if (wanted.acceptedId) return fail(409,'closed','Blerësi ka zgjedhur një ofertë.');
     const product = state.listings.find(item => item.id === body.listingId && item.email === email);
-    if (!product || availableStock(state, product, wanted.email) < 1) return fail(409, 'seller_product_not_found', 'Pjesa nuk është në stok.');
+    if (!product || availableStock(state, product, wanted.email) < (wanted.units||1)) return fail(409, 'seller_product_not_found', 'Pjesa nuk është në stok.');
     const priceEUR = Number(body.priceEUR);
     if (!(priceEUR > 0 && priceEUR <= Number(product.price) && priceEUR <= 1000000 && Math.round(priceEUR * 100) / 100 === priceEUR)) {
       return fail(400, 'invalid_offer', 'Oferta duhet të jetë pozitive dhe të mos e tejkalojë çmimin e postimit.');
@@ -237,7 +254,7 @@ function handleWanted({ request, response, url, state, email, body, json, writeA
     if (!offer) return fail(404,'missing_offer','Oferta nuk u gjet.');
     if (wanted.acceptedId) return fail(409,'closed','Ke zgjedhur tashmë një ofertë.');
     const listing = state.listings.find(item => item.id === offer.listingId && item.email === offer.sellerEmail);
-    if (!listing || !availableStock(state,listing,email) || !(Number(listing.price) >= offer.priceEUR)) {
+    if (!listing || availableStock(state,listing,email)<(wanted.units||1) || !(Number(listing.price) >= offer.priceEUR)) {
       return fail(409,'unavailable','Oferta ose stoku ka ndryshuar. Rifresko kërkesat.');
     }
     const now = Date.now();
@@ -246,7 +263,7 @@ function handleWanted({ request, response, url, state, email, body, json, writeA
       id: randomUUID(), listingId: listing.id, title: listing.title, listPrice: Number(listing.price),
       buyerEmail: email, sellerEmail: listing.email, buyerName: accountDisplayName(email), sellerName: accountDisplayName(listing.email),
       created: now, updated: now, proposedBy: 'seller', status: 'accepted', amount: offer.priceEUR, revision: 1,
-      wantedTerms: { warrantyMonths, deliveryMethod, shippingPrice, installationAvailable, installationPrice }
+      units:wanted.units||1, wantedTerms: { warrantyMonths, deliveryMethod, shippingPrice, installationAvailable, installationPrice }
     };
     (state.listingOffers ||= []).push(deal);
     wanted.acceptedId = offer.id;

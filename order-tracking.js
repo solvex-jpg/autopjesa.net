@@ -64,13 +64,13 @@
   submitCart.removeEventListener('click', placeCustomerOrders);
   submitCart.addEventListener('click', () => placeCustomerOrders());
   let submitting = false;
-  placeCustomerOrders = async function (directListingId = '', offerId) {
+  placeCustomerOrders = async function (directListingId = '', offerId, units=1) {
     if (location.protocol === 'file:') return localCheckout(directListingId);
     const user = currentUser();
     if (!user) { openAuth('login'); return; }
     if (submitting) return;
     const items = directListingId
-      ? [{ listingId: directListingId, quantity: offerId ? 1 : Math.max(1, Math.floor(Number(document.getElementById('detail-quantity')?.value) || 1)), offerId }]
+      ? [{ listingId: directListingId, quantity: offerId ? units : Math.max(1, Math.floor(Number(document.getElementById('detail-quantity')?.value) || 1)), offerId }]
       : cart.filter(item => item.buyerEmail === user.email).map(item => ({ listingId: item.listingId, quantity: item.quantity }));
     if (!items.length) return;
     submitting = true;

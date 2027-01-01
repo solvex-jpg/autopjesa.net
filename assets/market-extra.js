@@ -84,7 +84,7 @@
   const form=el('wanted-form');
   form.querySelector('[type=submit],button:not([type])').insertAdjacentHTML('beforebegin','<label class="full-field">Kodi OEM (opsional)<input name="oem" maxlength="40" placeholder="p.sh. 5Q0615301"></label><label class="full-field ap-check"><input type="checkbox" name="autoMatch" checked> Njofto shitësit që kanë pjesë të përafërt në stok</label>');
   window.openWantedRequest=async id=>{
-    await refreshWantedRequests();hideFinancePage(true);hideCustomerOrders(true);
+    clearListingFilters();await refreshWantedRequests();hideFinancePage(true);hideCustomerOrders(true);
     const card=document.querySelector('[data-request-id="'+CSS.escape(id)+'"]');
     if(!card)return toast('Kërkesa nuk është më aktive.');
     const offers=card.querySelector('.wanted-offer-list');if(offers)offers.hidden=false;

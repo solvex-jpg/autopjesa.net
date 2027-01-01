@@ -137,3 +137,25 @@ html body .listing-card .shop-award{background:#ffeab2!important;color:#654000!i
  .wanted-request-card:has(.quote-summary) .wanted-request-icon{display:none}
  .wanted-request-card:has(.quote-summary){display:block}
 }
+
+/* Publication type and grouped results */
+.site-publish-options [data-publish-kind=story]{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0;padding:14px 20px}
+.site-publish-options [data-publish-kind=story] strong{font-size:15px}
+.site-publish-options [data-publish-kind=story] span:last-child{margin:0 0 0 auto}
+.intent-tabs{display:flex;gap:4px;width:fit-content;max-width:100%;border:1px solid #87939855;background:#87939812;padding:4px;border-radius:14px;margin:0 0 18px}
+.intent-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;background:none;color:var(--text);border-radius:10px;font:700 clamp(12px,2vw,14px)/1.3 var(--font,sans-serif);padding:11px clamp(6px,2vw,22px);cursor:pointer}
+.intent-tabs button:hover{background:#87939822}
+.intent-tabs [aria-pressed=true]{background:#222633;color:white}
+html[data-theme=dark] .intent-tabs [aria-pressed=true]{background:#fff6ea;color:#171c25}
+.intent-tabs button:not([data-intent=all]):before{content:"";width:8px;height:8px;border-radius:50%;background:#27b178}
+.intent-tabs button[data-intent=wanted]:before{background:#549cff}
+html body .intent-label,.site-publish-options button:not([data-publish-kind=story]) .site-publish-number{display:inline-flex;align-items:center;justify-content:center;font:800 11px/1.3 var(--font,sans-serif);letter-spacing:.05em;text-transform:uppercase;border-radius:7px;padding:5px 9px;margin:0 6px 6px 0}
+html body #njoftimet .intent-label.sale,.site-publish-options [data-publish-kind=post] .site-publish-number{background:#d6f8e8!important;color:#07593f!important}
+html body #njoftimet .intent-label.wanted,.site-publish-options [data-publish-kind=wanted] .site-publish-number{background:#dfedff!important;color:#134ca2!important}
+html body #njoftimet .quote-urgent{background:#b11e32;color:#fff}
+html body #njoftimet :is(#wanted-board,#listing-grid,#empty-state,#stock-filter)[hidden],#wanted-form label[hidden]{display:none!important}
+#wanted-form label{min-width:0}
+#wanted-form input[type=file]{padding:7px}
+#wanted-board .request-photo{width:48px;height:48px;object-fit:cover;border-radius:9px;flex-shrink:0}
+#wanted-board .wanted-request-copy>b{display:block}
+@media(max-width:520px){.intent-tabs{width:100%}.intent-tabs button{flex:1;white-space:nowrap;padding-inline:3px}}

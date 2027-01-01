@@ -14,7 +14,7 @@ function canUse(offer, listing) {
 function consumeOffer(state, email, listing, offerId, quantity) {
   const offer = state.listingOffers?.find(entry => entry.id === offerId);
   if (!offer || offer.status !== 'accepted' || offer.buyerEmail !== email || offer.listingId !== listing.id ||
-      quantity !== 1 || !canUse(offer, listing)) return null;
+      quantity !== (offer.units||1) || !canUse(offer, listing)) return null;
   offer.status = 'ordered';
   offer.updated = Date.now();
   return { price: offer.amount, offerId: offer.id, ...(offer.wantedTerms ? {wantedTerms:offer.wantedTerms} : {}) };
@@ -30,7 +30,7 @@ function handleOffers({ request, response, url, state, email, body, json, writeA
     const buyer = offer.buyerEmail === email;
     return {
       id: offer.id, listingId: offer.listingId, title: offer.title, updated: offer.updated,
-      partner: buyer ? offer.sellerName : offer.buyerName, buyer, amount: offer.amount,
+      units:offer.units||1, partner: buyer ? offer.sellerName : offer.buyerName, buyer, amount: offer.amount,
       listPrice: Number(listing?.price ?? offer.listPrice), revision: offer.revision,
       status: active(offer) && !canUse(offer, listing) ? 'unavailable' : offer.status,
       myTurn: (offer.proposedBy === 'seller') === buyer

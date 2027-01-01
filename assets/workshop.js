@@ -40,15 +40,16 @@
   moveTools();
   compact.addEventListener('change',moveTools);
   find('.account-chevron').innerHTML = icon('m6 9 6 6 6-6');
-  byId('publish-button').setAttribute('aria-label','Publiko pjesë');
+  byId('publish-button').setAttribute('aria-label','Publiko');
   byId('account-button').setAttribute('aria-label','Llogaria ime');
   byId('account-button').querySelector('.line-icon').setAttribute('aria-hidden','true');
   byId('publish-button').querySelector('span').innerHTML = icon('M5 12h14M12 5v14');
   byId('assistant-launcher').querySelector('.assistant-launcher-icon').innerHTML = icon('M20 15a3 3 0 0 1-3 3H9l-5 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3ZM8 9h8m-8 4h5');
   const catalog = byId('njoftimet');
   const filters = find('.parts-step');
-  const other = [byId('afer-meje'),byId('wanted-board'),find('.ap-promote-business')];
+  const other = [byId('afer-meje'),find('.ap-promote-business')];
   catalog.append(...other.filter(Boolean));
+  byId('empty-state').after(byId('wanted-board'));
   const extraFilters = document.createElement('div');
   extraFilters.className = 'ap-refine';
   extraFilters.append(byId('condition-filter'),byId('price-range-filter'),byId('stock-filter'));

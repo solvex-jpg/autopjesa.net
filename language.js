@@ -1,5 +1,6 @@
 (()=>{
   const sqToEn={
+    'Shitet':'For sale','Kërkohet':'Wanted','Dua të shes një pjesë':'I want to sell a part','Dua të blej një pjesë':'I want to buy a part','Buxheti maksimal për copë (€)':'Maximum budget per unit (€)','Sasia e kërkuar':'Quantity needed','Gjendja e preferuar':'Preferred condition','Afati për oferta':'Offer deadline','Foto e pjesës (opsionale) · 4:4':'Reference photo (optional) · 4:4','Urgjente':'Urgent','Afati përfundoi':'Deadline passed','Publiko':'Publish',
     'Ke harruar fjalëkalimin?':'Forgot your password?', 'Kthehu te hyrja':'Back to login',
     'Fjalëkalimi i ri':'New password','Dërgo kodin me email':'Email me a code',
     'Kodi është i pasaktë ose ka skaduar. Kërko kod të ri nëse është e nevojshme.':'Invalid or expired code. Request a new one if needed.',

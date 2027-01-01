@@ -114,15 +114,24 @@ test('Marketplace integration in an isolated data directory',async t=>{
   await sendBid('Shop',listingId,80,409);
   await call('Buyer','wanted/remove',{requestId:reverseBid.id});
   await call('Other','listings',{listings:[]},200,'PUT');
-  const req=await call('Buyer','wanted',{...listing,urgent:true},201);
+  for(const invalid of [{units:0},{units:101},{days:5},{preference:'bad'},{budget:-1},{reference:'bad'}]){
+    await call('Buyer','wanted',{...listing,...invalid},400);
+  }
+  await stock(3);
+  const req=await call('Buyer','wanted',{...listing,urgent:true,units:2,budget:80,days:7,preference:'E re'},201);
   const urgent=req.requests.find(r=>r.id===req.id);
   assert.equal(urgent.urgentUntil-urgent.created,86400000);
   assert.equal(urgent.autoMatch,true);
+  assert.equal(urgent.offerUntil-urgent.created,7*86400000);
+  assert.equal(urgent.budget,80);
+  assert.equal(urgent.units,2);
+  assert.equal(urgent.preference,'E re');
   assert.equal(req.sellerCount,1);
   const {offer}=await call('Shop','wanted/offers',{requestId:req.id,listingId,priceEUR:77},201);
   const {dealId}=await call('Buyer','wanted/choose',{requestId:req.id,offerId:offer.id});
-  const deal=await buy('Buyer',{offerId:dealId});
-  assert.equal(deal.order.total,77);assert.equal(deal.order.items[0].wantedTerms.warrantyMonths,6);
+  await buy('Buyer',{offerId:dealId},409);
+  const deal=await buy('Buyer',{offerId:dealId,quantity:2});
+  assert.equal(deal.order.total,154);assert.equal(deal.order.items[0].wantedTerms.warrantyMonths,6);
   await buy('Buyer',{offerId:dealId},409);
   const closedWeek=Object.fromEntries('mon tue wed thu fri sat sun'.split(' ').map(day=>[day,{closed:true}]));
   await call('Shop','auth/profile',{name:'Shop',email:listing.email,phone:'044000000',workHours:closedWeek},200,'PATCH');

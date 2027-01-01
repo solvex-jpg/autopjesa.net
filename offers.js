@@ -65,14 +65,14 @@
     card.innerHTML = `
       <div class="deal-context"><span>${offer.buyer ? tr('Shitësi', 'Seller') : tr('Blerësi', 'Buyer')}: ${safe(offer.partner)}</span><time>${when}</time></div>
       <h3>${safe(offer.title)}</h3>
-      <div class="deal-terms"><strong>${fmt(offer.amount)}</strong><small>${tr('Çmimi në postim', 'List price')}: ${fmt(offer.listPrice)}</small></div>
+      <div class="deal-terms"><strong>${offer.units>1?offer.units+" × "+fmt(offer.amount)+" = ":""}${fmt(offer.amount*(offer.units||1))}</strong><small>${tr('Çmimi në postim', 'List price')}: ${fmt(offer.listPrice)}</small></div>
       <span class="deal-state${respond || buy ? ' actionable' : ''}">${labels[offer.status]}</span>
       ${respond ? `<div class="deal-actions">
         <button type="button" class="deal-primary" data-action="accept">${tr('Prano', 'Accept')} · ${fmt(offer.amount)}</button>
         <button type="button" data-action="counter">${tr('Kundërofertë', 'Counteroffer')}</button>
         <button type="button" data-action="decline">${tr('Refuzo', 'Decline')}</button>
       </div><div class="deal-counter" hidden>${priceForm(offer.listPrice, true)}</div>` : ''}
-      ${buy ? `<button type="button" class="deal-primary deal-order" data-action="order">${tr('Porosit 1 copë', 'Order 1 unit')} · ${fmt(offer.amount)}</button>` : ''}`;
+      ${buy ? `<button type="button" class="deal-primary deal-order" data-action="order">${tr('Porosit','Order')} ${offer.units||1} × ${fmt(offer.amount)} · ${fmt(offer.amount*(offer.units||1))}</button>` : ''}`;
     return card;
   }
   async function show({ item, offerId }) {
@@ -103,7 +103,7 @@
       controls.forEach(control => control.disabled = true);
       try {
         if (action === 'order') {
-          const order = await placeCustomerOrders(offer.listingId, offer.id);
+          const order = await placeCustomerOrders(offer.listingId, offer.id, offer.units);
           if (current() && order) dialog.close();
           return;
         }

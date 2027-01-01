@@ -412,7 +412,7 @@ openDetail = function (id) {
   const chooser = document.createElement('dialog');
   chooser.className = 'site-parts-dialog site-publish-chooser';
   chooser.setAttribute('aria-labelledby', 'site-publish-title');
-  chooser.innerHTML = '<div class="site-parts-dialog-head"><h2 id="site-publish-title">Çfarë dëshiron të publikosh?</h2><button type="button" data-publish-close aria-label="Mbyll">×</button></div><div class="site-publish-options"><button type="button" data-publish-kind="post"><span class="site-publish-number" aria-hidden="true">01</span><strong>Postim</strong><small>Fotografi, çmim dhe detaje të pjesës në shitje.</small><span aria-hidden="true">→</span></button><button type="button" data-publish-kind="story"><span class="site-publish-number" aria-hidden="true">02</span><strong>Story</strong><small>Fotografi me përshkrim që shfaqet për 24 orë.</small><span aria-hidden="true">→</span></button></div>';
+  chooser.innerHTML = '<div class="site-parts-dialog-head"><h2 id="site-publish-title">Çfarë dëshiron të publikosh?</h2><button type="button" data-publish-close aria-label="Mbyll">×</button></div><div class="site-publish-options"><button type="button" data-publish-kind="post"><span class="site-publish-number" aria-hidden="true">01</span><strong>Shitet</strong><small>Dua të shes një pjesë</small><span aria-hidden="true">→</span></button><button type="button" data-publish-kind="wanted"><span class="site-publish-number" aria-hidden="true">02</span><strong>Kërkohet</strong><small>Dua të blej një pjesë</small><span aria-hidden="true">→</span></button><button type="button" data-publish-kind="story"><strong>Story</strong><small>24 h</small><span aria-hidden="true">→</span></button></div>';
   document.body.append(chooser);
   let trigger;
   chooser.querySelector('[data-publish-close]').addEventListener('click', () => chooser.close());
@@ -436,6 +436,7 @@ openDetail = function (id) {
     }
     chooser.close();
     if (option.dataset.publishKind === 'post') publishAction();
+    else if(option.dataset.publishKind==='wanted') document.getElementById('wanted-create').click();
     else window.openStoryComposer(trigger);
   });
 })();
@@ -447,7 +448,7 @@ openDetail = function (id) {
     'language-toggle':['Gjuha','Language'],
     'cart-button':['Shporta','Cart'],
     'account-button':['Llogaria ime','My account'],
-    'publish-button':['Publiko pjesë','Publish a part'],
+    'publish-button':['Publiko','Publish'],
     'menu-toggle':['Menuja','Menu'],
     'site-servicebook-header':['Makina ime','My car'],
     'site-notifications-header':['Njoftimet','Notifications']
